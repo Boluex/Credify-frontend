@@ -1,0 +1,40 @@
+9:41
+
+
+
+Activity
+   All         Sent         Received   Pending
+
+
+Today
+
+         Sent to Alex Morgan            −₦40.00
+ ↑
+         10:24 AM                         Sent
+
+
+         Wallet funded                 +₦500.00
+ ↓
+         Bank ending 4417              Completed
+
+
+         Sent to Sam Kim                 −₦18.50
+ ↑
+         8:02 AM                        Pending
+
+Yesterday
+
+         Payment to Ada O.              −₦75.00
+ ↑
+         Card declined                   Failed
+
+
+         Wallet funded                 +₦120.00
+ ↓
+         Bank ending 4417              Completed
+
+
+
+
+                         Activity
+

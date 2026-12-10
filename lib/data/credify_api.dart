@@ -1,0 +1,424 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+import 'session_store.dart';
+
+const _apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://127.0.0.1:8000/api/v1',
+);
+
+/// Makes the per-intent key required by the backend. Keep it with the draft so
+/// any retry after a timeout reuses the same key.
+String newTransferIdempotencyKey() {
+  final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+class ApiException implements Exception {
+  const ApiException({
+    required this.code,
+    required this.message,
+    this.statusCode,
+    this.requestId,
+  });
+
+  final String code;
+  final String message;
+  final int? statusCode;
+  final String? requestId;
+
+  @override
+  String toString() => 'ApiException($code, status: $statusCode)';
+}
+
+class CredifyApi {
+  CredifyApi({
+    required String baseUrl,
+    http.Client? client,
+    SessionStore? sessionStore,
+    this.timeout = const Duration(seconds: 20),
+  }) : _baseUri = _normalizeBaseUri(baseUrl),
+       _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _sessionStore = sessionStore ?? SecureSessionStore();
+
+  factory CredifyApi.fromEnvironment({
+    http.Client? client,
+    SessionStore? sessionStore,
+    Duration timeout = const Duration(seconds: 20),
+  }) => CredifyApi(
+    baseUrl: _apiBaseUrl,
+    client: client,
+    sessionStore: sessionStore,
+    timeout: timeout,
+  );
+
+  final Uri _baseUri;
+  final http.Client _client;
+  final bool _ownsClient;
+  final SessionStore _sessionStore;
+  final Duration timeout;
+  Future<CredifySession>? _refreshInFlight;
+
+  Future<CredifySession?> restoreSession() => _sessionStore.read();
+
+  Future<CredifySession?> get currentSession => _sessionStore.read();
+
+  Future<String?> get accessToken async =>
+      (await _sessionStore.read())?.accessToken;
+
+  Future<CredifyUser> register({
+    required String fullName,
+    required String contact,
+    required String password,
+  }) async {
+    final json = await _requestJson(
+      'POST',
+      '/auth/register',
+      body: {'full_name': fullName, 'contact': contact, 'password': password},
+    );
+    return _parse(CredifyUser.fromJson, json);
+  }
+
+  Future<CredifySession> login({
+    required String contact,
+    required String password,
+  }) async {
+    final json = await _requestJson(
+      'POST',
+      '/auth/login',
+      body: {'contact': contact, 'password': password},
+    );
+    final session = _parse(CredifySession.fromJson, json);
+    await _sessionStore.write(session);
+    return session;
+  }
+
+  Future<CredifySession> refreshSession() {
+    final inFlight = _refreshInFlight;
+    if (inFlight != null) return inFlight;
+    final refresh = _refreshStoredSession();
+    _refreshInFlight = refresh;
+    return refresh.whenComplete(() {
+      if (identical(_refreshInFlight, refresh)) _refreshInFlight = null;
+    });
+  }
+
+  Future<CredifySession> _refreshStoredSession() async {
+    final current = await _sessionStore.read();
+    if (current == null) throw _unauthenticated();
+    try {
+      final json = await _requestJson(
+        'POST',
+        '/auth/refresh',
+        body: {'refresh_token': current.refreshToken},
+      );
+      final refreshed = _parse(CredifySession.fromJson, json);
+      await _sessionStore.write(refreshed);
+      return refreshed;
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) await _sessionStore.clear();
+      rethrow;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await _requestProtected('POST', '/auth/logout');
+    } finally {
+      await _sessionStore.clear();
+    }
+  }
+
+  Future<CredifyUser> getMe() async {
+    final json = await _requestProtectedJson('GET', '/me');
+    return _parse(CredifyUser.fromJson, json);
+  }
+
+  Future<WalletAccount> getWallet() async {
+    final json = await _requestProtectedJson('GET', '/accounts/me');
+    return _parse(WalletAccount.fromJson, json);
+  }
+
+  Future<List<BeneficiaryRecord>> listBeneficiaries({int limit = 50}) async {
+    _checkLimit(limit);
+    final response = await _requestProtected(
+      'GET',
+      '/beneficiaries',
+      query: {'limit': '$limit'},
+    );
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(BeneficiaryRecord.fromJson, item);
+        })
+        .toList(growable: false);
+  }
+
+  Future<BeneficiaryRecord> addBeneficiary(String recipientUserId) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/beneficiaries',
+      body: {'recipient_user_id': recipientUserId},
+    );
+    return _parse(BeneficiaryRecord.fromJson, json);
+  }
+
+  Future<void> deleteBeneficiary(String beneficiaryId) async {
+    await _requestProtected('DELETE', '/beneficiaries/$beneficiaryId');
+  }
+
+  Future<TransferRecord> createTransfer({
+    required String beneficiaryId,
+    required String amount,
+    required String idempotencyKey,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/transfers',
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: {
+        'beneficiary_id': beneficiaryId,
+        'amount': amount,
+        'currency': 'NGN',
+      },
+    );
+    return _parse(TransferRecord.fromJson, json);
+  }
+
+  Future<TransferHistoryPage> listTransfers({
+    int limit = 50,
+    String? cursor,
+  }) async {
+    _checkLimit(limit);
+    final query = <String, String>{'limit': '$limit'};
+    if (cursor != null) query['cursor'] = cursor;
+    final json = await _requestProtectedJson('GET', '/transfers', query: query);
+    return _parse(TransferHistoryPage.fromJson, json);
+  }
+
+  Future<TransferRecord> getTransfer(String workflowId) async {
+    final json = await _requestProtectedJson('GET', '/transfers/$workflowId');
+    return _parse(TransferRecord.fromJson, json);
+  }
+
+  void close() {
+    if (_ownsClient) _client.close();
+  }
+
+  Future<Map<String, dynamic>> _requestProtectedJson(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, String>? headers,
+    Object? body,
+  }) async => _decodeObject(
+    await _requestProtected(
+      method,
+      path,
+      query: query,
+      headers: headers,
+      body: body,
+    ),
+  );
+
+  Future<Map<String, dynamic>> _requestJson(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, String>? headers,
+    Object? body,
+  }) async => _decodeObject(
+    await _request(method, path, query: query, headers: headers, body: body),
+  );
+
+  Future<http.Response> _requestProtected(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, String>? headers,
+    Object? body,
+  }) async {
+    final current = await _sessionStore.read();
+    if (current == null) throw _unauthenticated();
+    final tokenUsed = current.accessToken;
+    final first = await _request(
+      method,
+      path,
+      query: query,
+      headers: {...?headers, 'Authorization': 'Bearer ${current.accessToken}'},
+      body: body,
+    );
+    if (first.statusCode != 401) return first;
+
+    // A parallel request may already have completed the rotation while this
+    // request was waiting for its 401. Reuse that access token rather than
+    // replaying an already-consumed refresh credential.
+    final latest = await _sessionStore.read();
+    if (latest == null) throw _unauthenticated();
+    final refreshed = latest.accessToken == tokenUsed
+        ? await refreshSession()
+        : latest;
+    final retried = await _request(
+      method,
+      path,
+      query: query,
+      headers: {
+        ...?headers,
+        'Authorization': 'Bearer ${refreshed.accessToken}',
+      },
+      body: body,
+    );
+    if (retried.statusCode == 401) {
+      await _sessionStore.clear();
+    }
+    return retried;
+  }
+
+  Future<http.Response> _request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, String>? headers,
+    Object? body,
+  }) async {
+    final uri = _uri(path, query);
+    final requestHeaders = <String, String>{
+      'Accept': 'application/json',
+      if (body != null) 'Content-Type': 'application/json',
+      ...?headers,
+    };
+    try {
+      final request = http.Request(method, uri)..headers.addAll(requestHeaders);
+      if (body != null) request.body = jsonEncode(body);
+      final streamed = await _client.send(request).timeout(timeout);
+      return await http.Response.fromStream(streamed).timeout(timeout);
+    } on TimeoutException {
+      throw const ApiException(
+        code: 'network_timeout',
+        message: 'The request took too long. Try again.',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        code: 'network_unavailable',
+        message: 'Could not reach Credify. Check your connection.',
+      );
+    }
+  }
+
+  Uri _uri(String path, Map<String, String>? query) {
+    final uri = _baseUri.replace(path: '${_baseUri.path}$path');
+    return query == null ? uri : uri.replace(queryParameters: query);
+  }
+
+  Map<String, dynamic> _decodeObject(http.Response response) {
+    final value = _decodeJson(response);
+    if (value is! Map<String, dynamic>) throw _invalidResponse();
+    return value;
+  }
+
+  dynamic _decodeJson(http.Response response) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _apiError(response);
+    }
+    if (response.body.isEmpty) return null;
+    try {
+      return jsonDecode(response.body);
+    } on FormatException {
+      throw _invalidResponse(response.statusCode);
+    }
+  }
+
+  ApiException _apiError(http.Response response) {
+    String code = 'request_failed';
+    String message = 'The request could not be completed.';
+    String? requestId;
+    try {
+      final json = jsonDecode(response.body);
+      final error = json is Map<String, dynamic> ? json['error'] : null;
+      if (error is Map<String, dynamic>) {
+        final parsedCode = error['code'];
+        final parsedMessage = error['message'];
+        final parsedRequestId = error['request_id'];
+        if (parsedCode is String) code = parsedCode;
+        if (parsedMessage is String) message = parsedMessage;
+        if (parsedRequestId is String) requestId = parsedRequestId;
+      }
+    } on FormatException {
+      // Return only a static error when the response is not the API error shape.
+    }
+    return ApiException(
+      statusCode: response.statusCode,
+      code: code,
+      message: message,
+      requestId: requestId,
+    );
+  }
+
+  T _parse<T>(
+    T Function(Map<String, dynamic>) parser,
+    Map<String, dynamic> json,
+  ) {
+    try {
+      return parser(json);
+    } on FormatException {
+      throw _invalidResponse();
+    } on TypeError {
+      throw _invalidResponse();
+    }
+  }
+
+  void _checkLimit(int limit) {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 100.');
+    }
+  }
+
+  ApiException _invalidResponse([int? statusCode]) => ApiException(
+    code: 'invalid_response',
+    message: 'Credify returned a response that could not be read.',
+    statusCode: statusCode,
+  );
+
+  ApiException _unauthenticated() => const ApiException(
+    code: 'unauthenticated',
+    message: 'Sign in again to continue.',
+    statusCode: 401,
+  );
+}
+
+Uri _normalizeBaseUri(String baseUrl) {
+  final trimmed = baseUrl.trim();
+  if (trimmed.isEmpty) {
+    throw ArgumentError.value(
+      baseUrl,
+      'baseUrl',
+      'Set API_BASE_URL with --dart-define.',
+    );
+  }
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null ||
+      !{'http', 'https'}.contains(uri.scheme) ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    throw ArgumentError.value(baseUrl, 'baseUrl', 'Use an HTTP(S) API URL.');
+  }
+  var path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+  if (!path.endsWith('/api/v1')) path = '$path/api/v1';
+  return uri.replace(path: path, query: null, fragment: null);
+}

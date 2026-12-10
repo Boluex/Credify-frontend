@@ -1,0 +1,200 @@
+[
+  {
+    "file": "01 Onboarding.pdf",
+    "pages": 1,
+    "text": "design_reference/01 Onboarding.txt",
+    "render": "design_reference/renders/01 Onboarding.png"
+  },
+  {
+    "file": "02 Wallet home \u2014 Dark.pdf",
+    "pages": 1,
+    "text": "design_reference/02 Wallet home \u2014 Dark.txt",
+    "render": "design_reference/renders/02 Wallet home \u2014 Dark.png"
+  },
+  {
+    "file": "02 Wallet home.pdf",
+    "pages": 1,
+    "text": "design_reference/02 Wallet home.txt",
+    "render": "design_reference/renders/02 Wallet home.png"
+  },
+  {
+    "file": "03 Fund wallet \u2014 Dark.pdf",
+    "pages": 1,
+    "text": "design_reference/03 Fund wallet \u2014 Dark.txt",
+    "render": "design_reference/renders/03 Fund wallet \u2014 Dark.png"
+  },
+  {
+    "file": "03 Fund wallet.pdf",
+    "pages": 1,
+    "text": "design_reference/03 Fund wallet.txt",
+    "render": "design_reference/renders/03 Fund wallet.png"
+  },
+  {
+    "file": "04 Send money \u2014 Dark.pdf",
+    "pages": 1,
+    "text": "design_reference/04 Send money \u2014 Dark.txt",
+    "render": "design_reference/renders/04 Send money \u2014 Dark.png"
+  },
+  {
+    "file": "04 Send money.pdf",
+    "pages": 1,
+    "text": "design_reference/04 Send money.txt",
+    "render": "design_reference/renders/04 Send money.png"
+  },
+  {
+    "file": "05 Activity \u2014 Dark.pdf",
+    "pages": 1,
+    "text": "design_reference/05 Activity \u2014 Dark.txt",
+    "render": "design_reference/renders/05 Activity \u2014 Dark.png"
+  },
+  {
+    "file": "05 Activity.pdf",
+    "pages": 1,
+    "text": "design_reference/05 Activity.txt",
+    "render": "design_reference/renders/05 Activity.png"
+  },
+  {
+    "file": "06 Sign up.pdf",
+    "pages": 1,
+    "text": "design_reference/06 Sign up.txt",
+    "render": "design_reference/renders/06 Sign up.png"
+  },
+  {
+    "file": "07 Link a bank.pdf",
+    "pages": 1,
+    "text": "design_reference/07 Link a bank.txt",
+    "render": "design_reference/renders/07 Link a bank.png"
+  },
+  {
+    "file": "08 Cards.pdf",
+    "pages": 1,
+    "text": "design_reference/08 Cards.txt",
+    "render": "design_reference/renders/08 Cards.png"
+  },
+  {
+    "file": "09 Transaction details.pdf",
+    "pages": 1,
+    "text": "design_reference/09 Transaction details.txt",
+    "render": "design_reference/renders/09 Transaction details.png"
+  },
+  {
+    "file": "10 Money sent.pdf",
+    "pages": 1,
+    "text": "design_reference/10 Money sent.txt",
+    "render": "design_reference/renders/10 Money sent.png"
+  },
+  {
+    "file": "11 Profile and settings.pdf",
+    "pages": 1,
+    "text": "design_reference/11 Profile and settings.txt",
+    "render": "design_reference/renders/11 Profile and settings.png"
+  },
+  {
+    "file": "12 Payment failed.pdf",
+    "pages": 1,
+    "text": "design_reference/12 Payment failed.txt",
+    "render": "design_reference/renders/12 Payment failed.png"
+  },
+  {
+    "file": "13 Verify code.pdf",
+    "pages": 1,
+    "text": "design_reference/13 Verify code.txt",
+    "render": "design_reference/renders/13 Verify code.png"
+  },
+  {
+    "file": "14 Card detail.pdf",
+    "pages": 1,
+    "text": "design_reference/14 Card detail.txt",
+    "render": "design_reference/renders/14 Card detail.png"
+  },
+  {
+    "file": "15 Empty activity.pdf",
+    "pages": 1,
+    "text": "design_reference/15 Empty activity.txt",
+    "render": "design_reference/renders/15 Empty activity.png"
+  },
+  {
+    "file": "16 Buy airtime.pdf",
+    "pages": 1,
+    "text": "design_reference/16 Buy airtime.txt",
+    "render": "design_reference/renders/16 Buy airtime.png"
+  },
+  {
+    "file": "17 Buy data.pdf",
+    "pages": 1,
+    "text": "design_reference/17 Buy data.txt",
+    "render": "design_reference/renders/17 Buy data.png"
+  },
+  {
+    "file": "18 Receive.pdf",
+    "pages": 1,
+    "text": "design_reference/18 Receive.txt",
+    "render": "design_reference/renders/18 Receive.png"
+  },
+  {
+    "file": "19 Nearby.pdf",
+    "pages": 1,
+    "text": "design_reference/19 Nearby.txt",
+    "render": "design_reference/renders/19 Nearby.png"
+  },
+  {
+    "file": "20 Enter PIN.pdf",
+    "pages": 1,
+    "text": "design_reference/20 Enter PIN.txt",
+    "render": "design_reference/renders/20 Enter PIN.png"
+  },
+  {
+    "file": "21 Fund bank transfer.pdf",
+    "pages": 1,
+    "text": "design_reference/21 Fund bank transfer.txt",
+    "render": "design_reference/renders/21 Fund bank transfer.png"
+  },
+  {
+    "file": "22 Offline queued.pdf",
+    "pages": 1,
+    "text": "design_reference/22 Offline queued.txt",
+    "render": "design_reference/renders/22 Offline queued.png"
+  },
+  {
+    "file": "23 Purchase status.pdf",
+    "pages": 1,
+    "text": "design_reference/23 Purchase status.txt",
+    "render": "design_reference/renders/23 Purchase status.png"
+  },
+  {
+    "file": "24 Referrals.pdf",
+    "pages": 1,
+    "text": "design_reference/24 Referrals.txt",
+    "render": "design_reference/renders/24 Referrals.png"
+  },
+  {
+    "file": "25 Notifications.pdf",
+    "pages": 1,
+    "text": "design_reference/25 Notifications.txt",
+    "render": "design_reference/renders/25 Notifications.png"
+  },
+  {
+    "file": "26 Help.pdf",
+    "pages": 1,
+    "text": "design_reference/26 Help.txt",
+    "render": "design_reference/renders/26 Help.png"
+  },
+  {
+    "file": "27 Security.pdf",
+    "pages": 1,
+    "text": "design_reference/27 Security.txt",
+    "render": "design_reference/renders/27 Security.png"
+  },
+  {
+    "file": "Components.pdf",
+    "pages": 1,
+    "text": "design_reference/Components.txt",
+    "render": "design_reference/renders/Components.png"
+  },
+  {
+    "file": "Icon receive.pdf",
+    "pages": 1,
+    "text": "design_reference/Icon receive.txt",
+    "render": "design_reference/renders/Icon receive.png"
+  }
+]

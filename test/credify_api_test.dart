@@ -1,0 +1,330 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:credify/data/credify_api.dart';
+import 'package:credify/data/models.dart';
+import 'package:credify/data/session_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  group('CredifyApi', () {
+    test(
+      'login stores the returned session and getMe sends its access token',
+      () async {
+        final store = MemorySessionStore();
+        late http.Request loginRequest;
+        late http.Request profileRequest;
+        final api = CredifyApi(
+          baseUrl: 'http://127.0.0.1:8000',
+          sessionStore: store,
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/auth/login')) {
+              loginRequest = request;
+              return http.Response(jsonEncode(sessionJson()), 200);
+            }
+            if (request.url.path.endsWith('/me')) {
+              profileRequest = request;
+              return http.Response(jsonEncode(userJson()), 200);
+            }
+            return http.Response('', 404);
+          }),
+        );
+
+        final loggedIn = await api.login(
+          contact: 'person@example.com',
+          password: 'a safe long test passphrase',
+        );
+        final profile = await api.getMe();
+
+        expect(loginRequest.url.path, '/api/v1/auth/login');
+        expect(jsonDecode(loginRequest.body), {
+          'contact': 'person@example.com',
+          'password': 'a safe long test passphrase',
+        });
+        expect(profileRequest.headers['authorization'], 'Bearer access-secret');
+        expect(loggedIn.user.id, 'user-1');
+        expect(profile.fullName, 'Test Person');
+        expect((await store.read())?.refreshToken, 'refresh-secret');
+        api.close();
+      },
+    );
+
+    test(
+      'refreshes once after a protected 401 and retries with new token',
+      () async {
+        final store = MemorySessionStore(initialSession: session());
+        final requests = <http.Request>[];
+        final api = CredifyApi(
+          baseUrl: 'http://127.0.0.1:8000/api/v1/',
+          sessionStore: store,
+          client: MockClient((request) async {
+            requests.add(request);
+            if (request.url.path.endsWith('/me') && requests.length == 1) {
+              return http.Response(
+                jsonEncode({
+                  'error': {
+                    'code': 'unauthenticated',
+                    'message': 'Authentication required.',
+                    'request_id': 'request-1',
+                  },
+                }),
+                401,
+              );
+            }
+            if (request.url.path.endsWith('/auth/refresh')) {
+              expect(jsonDecode(request.body), {
+                'refresh_token': 'refresh-secret',
+              });
+              return http.Response(
+                jsonEncode(sessionJson(access: 'new-access')),
+                200,
+              );
+            }
+            if (request.url.path.endsWith('/me')) {
+              return http.Response(jsonEncode(userJson()), 200);
+            }
+            return http.Response('', 404);
+          }),
+        );
+
+        final profile = await api.getMe();
+
+        expect(profile.id, 'user-1');
+        expect(requests, hasLength(3));
+        expect(requests[0].headers['authorization'], 'Bearer access-secret');
+        expect(requests[2].headers['authorization'], 'Bearer new-access');
+        expect((await store.read())?.accessToken, 'new-access');
+        api.close();
+      },
+    );
+
+    test(
+      'a delayed parallel 401 reuses a completed refresh instead of replaying it',
+      () async {
+        final store = MemorySessionStore(initialSession: session());
+        final delayedWallet401 = Completer<http.Response>();
+        final walletRequestStarted = Completer<void>();
+        var refreshCalls = 0;
+        final api = CredifyApi(
+          baseUrl: 'http://127.0.0.1:8000',
+          sessionStore: store,
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/accounts/me') &&
+                request.headers['authorization'] == 'Bearer access-secret') {
+              walletRequestStarted.complete();
+              return delayedWallet401.future;
+            }
+            if (request.url.path.endsWith('/accounts/me')) {
+              return http.Response(
+                jsonEncode({
+                  'purpose': 'primary_wallet',
+                  'is_active': true,
+                  'currency': 'NGN',
+                  'balance': '12.50',
+                }),
+                200,
+              );
+            }
+            if (request.url.path.endsWith('/me') &&
+                request.headers['authorization'] == 'Bearer access-secret') {
+              return http.Response(
+                jsonEncode({
+                  'error': {
+                    'code': 'unauthenticated',
+                    'message': 'Authentication required.',
+                  },
+                }),
+                401,
+              );
+            }
+            if (request.url.path.endsWith('/auth/refresh')) {
+              refreshCalls += 1;
+              return http.Response(
+                jsonEncode(sessionJson(access: 'new-access')),
+                200,
+              );
+            }
+            if (request.url.path.endsWith('/me')) {
+              return http.Response(jsonEncode(userJson()), 200);
+            }
+            return http.Response('', 404);
+          }),
+        );
+
+        final walletFuture = api.getWallet();
+        await walletRequestStarted.future;
+        final profileFuture = api.getMe();
+        await profileFuture;
+        delayedWallet401.complete(
+          http.Response(
+            jsonEncode({
+              'error': {'code': 'unauthenticated'},
+            }),
+            401,
+          ),
+        );
+
+        final wallet = await walletFuture;
+        expect(wallet.balance, '12.50');
+        expect(refreshCalls, 1);
+        api.close();
+      },
+    );
+
+    test('parses wallet, beneficiary and transfer responses', () async {
+      final store = MemorySessionStore()..write(session());
+      final api = CredifyApi(
+        baseUrl: 'http://localhost:8000/api/v1',
+        sessionStore: store,
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/accounts/me')) {
+            return http.Response(
+              jsonEncode({
+                'purpose': 'primary_wallet',
+                'is_active': true,
+                'currency': 'NGN',
+                'balance': '12.50',
+              }),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/beneficiaries')) {
+            return http.Response(jsonEncode([beneficiaryJson()]), 200);
+          }
+          if (request.url.path.endsWith('/transfers') &&
+              request.method == 'POST') {
+            expect(request.headers['idempotency-key'], 'key-1');
+            expect(jsonDecode(request.body), {
+              'beneficiary_id': 'beneficiary-1',
+              'amount': '10.00',
+              'currency': 'NGN',
+            });
+            return http.Response(jsonEncode(transferJson()), 202);
+          }
+          if (request.url.path.endsWith('/transfers') &&
+              request.method == 'GET') {
+            expect(request.url.queryParameters['limit'], '2');
+            expect(request.url.queryParameters['cursor'], 'next-page');
+            return http.Response(
+              jsonEncode({
+                'items': [transferHistoryJson()],
+                'next_cursor': null,
+              }),
+              200,
+            );
+          }
+          return http.Response('', 404);
+        }),
+      );
+
+      final wallet = await api.getWallet();
+      final beneficiaries = await api.listBeneficiaries();
+      final created = await api.createTransfer(
+        beneficiaryId: 'beneficiary-1',
+        amount: '10.00',
+        idempotencyKey: 'key-1',
+      );
+      final history = await api.listTransfers(limit: 2, cursor: 'next-page');
+
+      expect(wallet.balance, '12.50');
+      expect(beneficiaries.single.recipientUserId, 'recipient-1');
+      expect(created.state, 'CREATED');
+      expect(history.items.single.id, 'transfer-1');
+      expect(history.nextCursor, isNull);
+      api.close();
+    });
+
+    test('does not expose raw server bodies in fallback errors', () async {
+      final api = CredifyApi(
+        baseUrl: 'http://localhost:8000',
+        sessionStore: MemorySessionStore(initialSession: session()),
+        client: MockClient(
+          (_) async => http.Response('private upstream body', 502),
+        ),
+      );
+
+      try {
+        await api.getMe();
+        fail('Expected ApiException');
+      } on ApiException catch (error) {
+        expect(error.code, 'request_failed');
+        expect(error.toString(), isNot(contains('private')));
+        expect(error.message, isNot(contains('private')));
+      }
+      api.close();
+    });
+
+    test(
+      'rejects a missing configured base URL and out-of-range page sizes',
+      () async {
+        expect(() => CredifyApi(baseUrl: ''), throwsArgumentError);
+        final api = CredifyApi(
+          baseUrl: 'http://localhost:8000',
+          sessionStore: MemorySessionStore(),
+          client: MockClient((_) async => http.Response('', 500)),
+        );
+        await expectLater(api.listTransfers(limit: 101), throwsArgumentError);
+        api.close();
+      },
+    );
+  });
+}
+
+CredifySession session({String access = 'access-secret'}) => CredifySession(
+  accessToken: access,
+  refreshToken: 'refresh-secret',
+  sessionId: 'session-1',
+  expiresIn: 900,
+  refreshExpiresIn: 604800,
+  user: CredifyUser.fromJson(userJson()),
+);
+
+Map<String, dynamic> sessionJson({String access = 'access-secret'}) => {
+  'access_token': access,
+  'refresh_token': 'refresh-secret',
+  'session_id': 'session-1',
+  'token_type': 'bearer',
+  'expires_in': 900,
+  'refresh_expires_in': 604800,
+  'user': userJson(),
+};
+
+Map<String, dynamic> userJson() => {
+  'id': 'user-1',
+  'full_name': 'Test Person',
+  'contact': 'person@example.com',
+  'contact_kind': 'email',
+  'contact_verified': false,
+  'tier': 0,
+  'role': 'customer',
+  'created_at': '2026-12-07T12:00:00Z',
+};
+
+Map<String, dynamic> beneficiaryJson() => {
+  'id': 'beneficiary-1',
+  'recipient_user_id': 'recipient-1',
+  'created_at': '2026-12-07T12:00:00Z',
+};
+
+Map<String, dynamic> transferJson() => {
+  'id': 'transfer-1',
+  'beneficiary_id': 'beneficiary-1',
+  'amount': '10.00',
+  'currency': 'NGN',
+  'state': 'CREATED',
+  'execution_available': false,
+  'reconciliation_available': false,
+  'created_at': '2026-12-07T12:00:00Z',
+};
+
+Map<String, dynamic> transferHistoryJson() => {
+  'id': 'transfer-1',
+  'beneficiary_id': 'beneficiary-1',
+  'amount': '10.00',
+  'currency': 'NGN',
+  'state': 'CREATED',
+  'created_at': '2026-12-07T12:00:00Z',
+  'completed_at': null,
+};

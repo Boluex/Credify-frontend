@@ -1,0 +1,50 @@
+Credify final validation — 2026-12-01
+
+Environment: Flutter 3.35.3 / Dart 3.9.2; Linux host; system Chrome 140.
+
+$ flutter analyze
+Analyzing credify...                                            
+No issues found! (ran in 2.4s)
+
+$ flutter test --reporter expanded
+00:00 +0: loading /home/deji/dev_ops/credify/test/widget_test.dart
+00:00 +0: /home/deji/dev_ops/credify/test/widget_test.dart: (setUpAll)
+00:00 +0: /home/deji/dev_ops/credify/test/verification_model_test.dart: identity numbers require exactly 11 digits and reject repeated digits
+00:00 +1: /home/deji/dev_ops/credify/test/widget_test.dart: all routes render without exceptions: ThemeMode.light, 320px
+00:00 +2: /home/deji/dev_ops/credify/test/widget_test.dart: all routes render without exceptions: ThemeMode.light, 320px
+00:00 +3: /home/deji/dev_ops/credify/test/widget_test.dart: all routes render without exceptions: ThemeMode.light, 320px
+00:00 +4: /home/deji/dev_ops/credify/test/widget_test.dart: all routes render without exceptions: ThemeMode.light, 320px
+00:04 +5: /home/deji/dev_ops/credify/test/widget_test.dart: all routes render without exceptions: ThemeMode.light, 390px
+00:06 +6: /home/deji/dev_ops/credify/test/widget_test.dart: all routes render without exceptions: ThemeMode.dark, 320px
+00:08 +7: /home/deji/dev_ops/credify/test/widget_test.dart: all routes render without exceptions: ThemeMode.dark, 390px
+00:10 +8: /home/deji/dev_ops/credify/test/widget_test.dart: key journeys support 200 percent text
+00:10 +9: /home/deji/dev_ops/credify/test/widget_test.dart: form actions stay above the keyboard
+00:11 +10: /home/deji/dev_ops/credify/test/widget_test.dart: all navigation destinations have accessible names
+00:11 +11: /home/deji/dev_ops/credify/test/widget_test.dart: Profile opens verification and tier comparison
+00:11 +12: /home/deji/dev_ops/credify/test/widget_test.dart: bank funding preserves linking without a payment-card option
+00:12 +13: /home/deji/dev_ops/credify/test/widget_test.dart: invalid identity form remains on form and explains errors
+00:12 +14: /home/deji/dev_ops/credify/test/widget_test.dart: valid sample form clears identifiers and cannot fabricate verification
+00:12 +15: /home/deji/dev_ops/credify/test/widget_test.dart: result views without preview authorization render unavailable
+00:12 +16: /home/deji/dev_ops/credify/test/widget_test.dart: camera permission does not pretend to open a provider
+00:12 +17: /home/deji/dev_ops/credify/test/widget_test.dart: capture has no enabled capture control or fake feed
+00:12 +18: /home/deji/dev_ops/credify/test/widget_test.dart: all success and review previews carry a preview notice
+00:13 +19: /home/deji/dev_ops/credify/test/widget_test.dart: (tearDownAll)
+00:13 +19: All tests passed!
+
+$ flutter build web --release --no-web-resources-cdn
+Compiling lib/main.dart for the Web...                          
+Wasm dry run succeeded. Consider building and testing your application with the `--wasm` flag. See docs for more info: https://docs.flutter.dev/platform-integration/web/wasm
+Use --no-wasm-dry-run to disable these warnings.
+Font asset "CupertinoIcons.ttf" was tree-shaken, reducing it from 257628 to 1472 bytes (99.4% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 18292 bytes (98.9% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Compiling lib/main.dart for the Web...                             32.8s
+✓ Built build/web
+
+Coverage: 57 routes × 2 themes × 2 widths (320px, 390px), plus key 200% text layouts.
+Interaction checks: Profile-to-verification, bank funding/linking, bank search empty state, identity validation/consent, identity clearing, guarded results, camera/provider boundaries, preview notices, keyboard action placement, accessible navigation.
+
+Source scan: no payment-card runtime strings found in lib/. No networking, persistence, camera or biometric provider integration introduced.
+Design audit: 33 PDFs extracted; 33 pages reviewed, text-extracted and rendered.
+
+Screenshots: actual Flutter web rendering, 390x844 viewport, 2x scale, reduced motion. See screenshots/manifest.json for file/route mapping and browser errors.
+Native Android/iOS build and physical-device behavior: not run. Scaffolds only; provider services and release signing are not configured.

@@ -1,0 +1,42 @@
+9:41
+
+
+←
+       You’re offline. This payment will send later.
+
+
+
+
+            Payment queued
+ ₦500 airtime for 0803 123 4567 will send when
+  you’re back online. Your ₦500 is reserved, so
+              you can’t overspend.
+
+
+
+
+           Confirmed with your PIN
+           Done · 10:24 AM
+
+
+           Queued on your phone
+           Waiting for network
+
+
+           Sent to network
+           Not yet
+
+
+           Delivered
+           Confirmed by network
+
+
+
+
+                     Cancel payment
+
+
+
+
+                     Back to home
+

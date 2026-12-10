@@ -1,0 +1,341 @@
+{
+  "captures": [
+    {
+      "screen": "wallet",
+      "route": "/",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/wallet-light.png"
+    },
+    {
+      "screen": "profile",
+      "route": "/profile",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/profile-light.png"
+    },
+    {
+      "screen": "verification",
+      "route": "/verification",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/verification-light.png"
+    },
+    {
+      "screen": "verification-tier1-sample",
+      "route": "/previews/overview",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/verification-tier1-sample-light.png"
+    },
+    {
+      "screen": "tiers",
+      "route": "/verification/tiers",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/tiers-light.png"
+    },
+    {
+      "screen": "funding",
+      "route": "/fund",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/funding-light.png"
+    },
+    {
+      "screen": "bvn-form",
+      "route": "/previews/bvn/form",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-form-light.png"
+    },
+    {
+      "screen": "bvn-processing",
+      "route": "/previews/bvn/processing",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-processing-light.png"
+    },
+    {
+      "screen": "bvn-success",
+      "route": "/previews/bvn/success",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-success-light.png"
+    },
+    {
+      "screen": "bvn-failed",
+      "route": "/previews/bvn/failed",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-failed-light.png"
+    },
+    {
+      "screen": "nin-form",
+      "route": "/previews/nin/form",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-form-light.png"
+    },
+    {
+      "screen": "nin-processing",
+      "route": "/previews/nin/processing",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-processing-light.png"
+    },
+    {
+      "screen": "nin-success",
+      "route": "/previews/nin/success",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-success-light.png"
+    },
+    {
+      "screen": "nin-failed",
+      "route": "/previews/nin/failed",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-failed-light.png"
+    },
+    {
+      "screen": "review-pending",
+      "route": "/previews/bvn/pending",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/review-pending-light.png"
+    },
+    {
+      "screen": "review-rejected",
+      "route": "/previews/bvn/rejected",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/review-rejected-light.png"
+    },
+    {
+      "screen": "face-introduction",
+      "route": "/previews/face/introduction",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-introduction-light.png"
+    },
+    {
+      "screen": "camera-permission",
+      "route": "/previews/face/permission",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/camera-permission-light.png"
+    },
+    {
+      "screen": "face-positioning",
+      "route": "/previews/face/positioning",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-positioning-light.png"
+    },
+    {
+      "screen": "liveness-capture",
+      "route": "/previews/face/capture",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/liveness-capture-light.png"
+    },
+    {
+      "screen": "face-processing",
+      "route": "/previews/face/processing",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-processing-light.png"
+    },
+    {
+      "screen": "face-success",
+      "route": "/previews/face/success",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-success-light.png"
+    },
+    {
+      "screen": "face-failed",
+      "route": "/previews/face/failed",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-failed-light.png"
+    },
+    {
+      "screen": "camera-denied",
+      "route": "/previews/face/denied",
+      "theme": "light",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/camera-denied-light.png"
+    },
+    {
+      "screen": "wallet",
+      "route": "/",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/wallet-dark.png"
+    },
+    {
+      "screen": "profile",
+      "route": "/profile",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/profile-dark.png"
+    },
+    {
+      "screen": "verification",
+      "route": "/verification",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/verification-dark.png"
+    },
+    {
+      "screen": "verification-tier1-sample",
+      "route": "/previews/overview",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/verification-tier1-sample-dark.png"
+    },
+    {
+      "screen": "tiers",
+      "route": "/verification/tiers",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/tiers-dark.png"
+    },
+    {
+      "screen": "funding",
+      "route": "/fund",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/funding-dark.png"
+    },
+    {
+      "screen": "bvn-form",
+      "route": "/previews/bvn/form",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-form-dark.png"
+    },
+    {
+      "screen": "bvn-processing",
+      "route": "/previews/bvn/processing",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-processing-dark.png"
+    },
+    {
+      "screen": "bvn-success",
+      "route": "/previews/bvn/success",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-success-dark.png"
+    },
+    {
+      "screen": "bvn-failed",
+      "route": "/previews/bvn/failed",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/bvn-failed-dark.png"
+    },
+    {
+      "screen": "nin-form",
+      "route": "/previews/nin/form",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-form-dark.png"
+    },
+    {
+      "screen": "nin-processing",
+      "route": "/previews/nin/processing",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-processing-dark.png"
+    },
+    {
+      "screen": "nin-success",
+      "route": "/previews/nin/success",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-success-dark.png"
+    },
+    {
+      "screen": "nin-failed",
+      "route": "/previews/nin/failed",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/nin-failed-dark.png"
+    },
+    {
+      "screen": "review-pending",
+      "route": "/previews/bvn/pending",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/review-pending-dark.png"
+    },
+    {
+      "screen": "review-rejected",
+      "route": "/previews/bvn/rejected",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/review-rejected-dark.png"
+    },
+    {
+      "screen": "face-introduction",
+      "route": "/previews/face/introduction",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-introduction-dark.png"
+    },
+    {
+      "screen": "camera-permission",
+      "route": "/previews/face/permission",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/camera-permission-dark.png"
+    },
+    {
+      "screen": "face-positioning",
+      "route": "/previews/face/positioning",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-positioning-dark.png"
+    },
+    {
+      "screen": "liveness-capture",
+      "route": "/previews/face/capture",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/liveness-capture-dark.png"
+    },
+    {
+      "screen": "face-processing",
+      "route": "/previews/face/processing",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-processing-dark.png"
+    },
+    {
+      "screen": "face-success",
+      "route": "/previews/face/success",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-success-dark.png"
+    },
+    {
+      "screen": "face-failed",
+      "route": "/previews/face/failed",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/face-failed-dark.png"
+    },
+    {
+      "screen": "camera-denied",
+      "route": "/previews/face/denied",
+      "theme": "dark",
+      "viewport": "390x844 @2x",
+      "file": "screenshots/camera-denied-dark.png"
+    }
+  ],
+  "browser_errors": []
+}

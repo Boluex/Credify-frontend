@@ -1,0 +1,28 @@
+9:41
+
+
+
+
+                     !
+  Payment didn’t go through
+Your bank declined the payment. No money
+      was taken from your account.
+
+
+
+
+  Amount                               ₦75.00
+
+  Recipient                            Ada O.
+
+  Reason                         Card declined
+
+
+
+
+              Try another card
+
+
+
+               Back to home
+

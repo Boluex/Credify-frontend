@@ -1,0 +1,38 @@
+name: credify
+description: Credify mobile interface, based on the supplied product designs.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.9.2
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^10.3.4
+  http: ^1.6.0
+  qr_flutter: ^4.1.0
+  cupertino_icons: ^1.0.8
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/inter-600.ttf
+          weight: 600
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/outfit-600.ttf
+          weight: 600
+        - asset: assets/fonts/outfit-700.ttf
+          weight: 700
+        - asset: assets/fonts/outfit-800.ttf
+          weight: 800
