@@ -2,7 +2,7 @@
 
 Use this with a coding agent that can read/edit this workspace and run commands.
 It is a task specification, not evidence that the unimplemented features exist.
-Prepared 7 December 2026. Runtime observations can become stale.
+Prepared 12 December 2026. Runtime observations can become stale.
 
 ## Quick start: paste this into the next agent
 
@@ -14,9 +14,20 @@ Follow the detailed master prompt and choose its next incomplete task card.
 Select the next task from STATUS.md; Stages 5A-5C and Stage 6A transfer intents
 are implemented. Stage 6B local synthetic execution and Stage 6C customer-owned
 workflow history and sender-triggered read-only verification of saved Core receipt
-candidates plus a local read-only diagnostics report are implemented. The next
-task is to define a dedicated operations identity, evidence and maker-checker/audit
-policy before any no-reference adjudication action.
+candidates plus a local read-only diagnostics report are implemented. Stage 6D
+adds a dedicated local operations identity, audited maker/checker duty grants,
+minimal case queue and the evidence policy in backend/docs/OPERATIONS_REVIEW.md.
+No-reference adjudication remains blocked by missing independent negative
+evidence. Stage 7A Emergency Lock activation and all-session revocation now
+exist; independently verified unlock is unavailable. Stage 7B has owner-scoped,
+password-protected persisted Shield selections that block dispatch while their
+verifiers are missing. Migration `0014_shield_rule_config` adds optional Lagos
+hours and an exact NGN threshold; the pure evaluator in
+`backend/app/modules/shield/rules.py` does not authorize transfers. Migrations
+`0015_shield_challenges` and `0016_shield_settings_revision` now persist a
+transfer-bound assessment and single-use detail confirmation that cannot
+authorize Core dispatch. Next is Stage 7B remaining risk rules and trusted
+verification policy, followed by Stage 8A liveness review.
 The FastAPI foundation and tested Fineract adapter already exist; preserve them.
 Complete one bounded task, verify it, update STATUS.md and VALIDATION.md,
 then report the result and the next task. Do not generate the entire backend.
@@ -109,7 +120,7 @@ Implemented foundation:
   Redis abuse limits and atomic identity events. Read AUTHENTICATION.md.
   Stage 3B also implements refresh rotation, strict reuse revocation, owned/
   untrusted devices and session management. Their migration was
-  `0003_refresh_devices`; current head is `0011_transfer_receipt_recovery`.
+  `0003_refresh_devices`; current head is `0016_shield_settings_revision`.
 - Stage 4A is implemented; read backend/docs/KYC.md. Encrypted synthetic BVN/NIN
   collection/consent, masked views/withdrawal, revision-controlled protected demo
   review, audited sensitive access, retention purge and key rotation. No official
@@ -121,7 +132,7 @@ Implemented foundation:
   1/2/3 demo prerequisites/caps, current evidence eligibility, audited tier
   projection, owner `/me/limits` and durable PostgreSQL capacity reservations.
   Login/refresh keep projection/audit/credential changes atomic. Latest full
-  results are 189 unit/API, 157 PostgreSQL/Redis integration and 8 synthetic live
+  results are 189 unit/API, 161 PostgreSQL/Redis integration and 8 synthetic live
   Core cases; see backend/docs/VALIDATION.md.
   No numerical policy/prerequisites are approved: local policy stays disabled,
   and ordinary users remain tier 0. Never copy test arithmetic into policy.
@@ -139,9 +150,10 @@ Implemented foundation:
   development-only execution endpoint restricted to loopback Fineract tenant
   `default`; Stage 6C has bounded sender-owned history, safe read-only
   reconciliation for saved candidate receipt IDs, and a loopback-only diagnostics
-  report. No-reference outcomes remain unresolved. Define operations identity,
-  evidence and maker-checker/audit policy before adding adjudication (the broad
-  admin role is not a financial permission).
+  report. Stage 6D adds local operations identity, audited grants and a minimal
+  case queue. No-reference outcomes remain unresolved without independent
+  evidence; the broad admin role is not a financial permission. Read
+  backend/docs/OPERATIONS_REVIEW.md before changing this boundary.
 - Core contract/runtime/adapter now implemented: read
   `backend/docs/FINERACT_INTEGRATION.md`. Separate core PostgreSQL, verified
   generated TLS, rotated local credentials, NGN cash accounting, synthetic
@@ -152,8 +164,8 @@ Implemented foundation:
   changed request payloads; Credify must enforce its own fingerprint.
 
 Read `backend/docs/VALIDATION.md` for current results; never assume counts remain
-the same after edits. There was no Git repository at inspection. Run Git only
-after verifying one exists; do not claim commits or branches you did not create.
+the same after edits. `backend/` now has its own Git repository, separate from
+the parent Flutter repository. Do not claim commits or branches you did not create.
 
 ## Product scope and invariants: preserve all of these
 
@@ -487,14 +499,12 @@ sender-triggered read-only verification of a saved candidate Core detail ID are
 implemented. Migration `0011_transfer_receipt_recovery` stores candidate IDs
 separately from verified receipts. The route never submits a Core command and
 only marks success after exact receipt verification. Do not repeat this work.
-Unknown outcomes with no saved receipt ID still need a carefully scoped
-operations review policy; the existing broad `admin` role is not appropriate.
-
-Next work: define an operations review boundary and independent evidence rules
-for no-reference unknown outcomes. Do not infer success from amount/date or
-release UNKNOWN capacity without proof. Do not grant the broad `admin` role this
-permission. The bounded customer history and known-candidate read-only recovery
-are already covered by Stages 6C above and tests in
+Unknown outcomes with no saved receipt ID remain blocked. Stage 6D defines the
+operations review policy, separate local duty grants and an audited minimal case
+queue; see `backend/docs/OPERATIONS_REVIEW.md`. No adjudication route exists.
+Do not infer success from amount/date or release UNKNOWN capacity without proof.
+The broad `admin` role has no case access. The bounded customer history and
+known-candidate read-only recovery are covered by Stages 6C above and tests in
 `backend/tests/integration/test_transfer_intents.py`.
 
 ### 7A — Durable Shield settings and Emergency Lock
@@ -504,6 +514,25 @@ Apply restrictions synchronously, specify session revocation/restriction, and
 publish only after durable commit. Define lock/unlock authentication and races
 with in-flight transfers. Gate: blocked outgoing operations even when Kafka is
 down or Redis state is missing; no unsafe client-controlled unlock.
+
+**Workspace implementation update:** the bounded Stage 7A activation slice is
+implemented. `POST /api/v1/me/emergency-lock` requires a current password, sets
+the durable restriction, revokes all session families and writes an event in one
+transaction. Core dispatch holds user locks during submission so activation
+serializes with an in-flight call. No unlock endpoint exists without an
+independently verified recovery process. Ownership-protected settings for the
+remaining Shield controls are now persisted by migration `0013_shield_settings`.
+Enabled controls block Core dispatch until their rules and trusted verification
+paths exist; do not claim those rules are implemented.
+
+**Stage 7B rule configuration update:** optional Night Guard local hours and a
+large-transaction NGN threshold are stored with validated full settings updates.
+The evaluator handles midnight and inclusive threshold boundaries, with no
+authorization side effects. No numerical defaults were invented. All enabled
+controls remain blocked in the execution path. Read
+`backend/docs/SHIELD.md`. Transfer-bound assessment and detail confirmation
+metadata are implemented. They never grant execution; the remaining risk rules,
+trusted verifier and authorization integration are still pending.
 
 ### 7B — Explainable risk rules and transfer-bound challenges
 
