@@ -26,8 +26,10 @@ hours and an exact NGN threshold; the pure evaluator in
 `backend/app/modules/shield/rules.py` does not authorize transfers. Migrations
 `0015_shield_challenges` and `0016_shield_settings_revision` now persist a
 transfer-bound assessment and single-use detail confirmation that cannot
-authorize Core dispatch. Next is Stage 7B remaining risk rules and trusted
-verification policy, followed by Stage 8A liveness review.
+authorize Core dispatch. Stage 8A/8B now have a reviewed local passive
+liveness demo and Android camera path; it does not match an identity or
+authorize a transfer. The user asked to pause other stages for now. On resume,
+Stage 7B remaining risk rules and trusted verification policy are next.
 The FastAPI foundation and tested Fineract adapter already exist; preserve them.
 Complete one bounded task, verify it, update STATUS.md and VALIDATION.md,
 then report the result and the next task. Do not generate the entire backend.
@@ -120,7 +122,7 @@ Implemented foundation:
   Redis abuse limits and atomic identity events. Read AUTHENTICATION.md.
   Stage 3B also implements refresh rotation, strict reuse revocation, owned/
   untrusted devices and session management. Their migration was
-  `0003_refresh_devices`; current head is `0016_shield_settings_revision`.
+  `0003_refresh_devices`; current head is `0017_liveness_attempts`.
 - Stage 4A is implemented; read backend/docs/KYC.md. Encrypted synthetic BVN/NIN
   collection/consent, masked views/withdrawal, revision-controlled protected demo
   review, audited sensitive access, retention purge and key rotation. No official

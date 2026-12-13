@@ -256,7 +256,7 @@ void main() {
     expect(find.text('Verification isn’t connected yet'), findsOneWidget);
     expect(find.text('BVN verified'), findsNothing);
   });
-  testWidgets('camera permission does not pretend to open a provider', (
+  testWidgets('live check explains camera use before opening it', (
     tester,
   ) async {
     resetView(tester);
@@ -265,7 +265,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue to camera'));
     await tester.pumpAndSettle();
-    expect(find.text('Camera service not connected'), findsOneWidget);
+    expect(find.text('Get ready for your check'), findsOneWidget);
+    expect(find.textContaining('single photo is assessed'), findsOneWidget);
   });
   testWidgets('capture has no enabled capture control or fake feed', (
     tester,

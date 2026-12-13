@@ -34,6 +34,12 @@ class VerificationOverview extends StatelessWidget {
                 : null,
           ),
         ),
+        if (!preview)
+          TextButton.icon(
+            onPressed: () => context.go('/verification/face'),
+            icon: const Icon(Icons.face_outlined),
+            label: const Text('Try liveness check'),
+          ),
         const SizedBox(height: 4),
         TextButton(
           onPressed: () => context.go('/verification/tiers', preview),

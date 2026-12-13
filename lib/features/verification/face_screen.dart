@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'live_capture_screen.dart';
 
 enum FaceStage {
   introduction,
@@ -33,17 +34,21 @@ class FaceVerificationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final stage = options.stage;
     if (stage == FaceStage.capture) {
-      return _CaptureScreen(preview: options.preview);
+      return options.preview
+          ? const _CaptureScreen()
+          : const LiveCaptureScreen();
     }
     final (title, subtitle, icon) = switch (stage) {
       FaceStage.introduction => (
         'A quick check. A safer account.',
-        'Confirm you’re the person on your identity record with a short facial and liveness check.',
+        options.preview
+            ? 'Explore the sample facial verification journey.'
+            : 'Try a short passive liveness check. This does not confirm your identity.',
         Icons.face_retouching_natural_outlined,
       ),
       FaceStage.permission => (
         'Allow camera access',
-        'Your camera is needed for the facial and liveness check. You stay in control of when capture starts.',
+        'Your camera is needed for the liveness check. You choose when to capture.',
         Icons.camera_alt_outlined,
       ),
       FaceStage.positioning => (
@@ -57,8 +62,10 @@ class FaceVerificationScreen extends StatelessWidget {
         Icons.hourglass_empty_rounded,
       ),
       FaceStage.success => (
-        'Facial check complete',
-        'Your facial and liveness checks passed in this sample. A final account review may still be needed.',
+        options.preview ? 'Facial check complete' : 'Liveness check complete',
+        options.preview
+            ? 'Your facial and liveness checks passed in this sample. A final account review may still be needed.'
+            : 'A passive check suggests a live presentation. This does not verify your identity.',
         Icons.check_rounded,
       ),
       FaceStage.failed => (
@@ -76,7 +83,7 @@ class FaceVerificationScreen extends StatelessWidget {
     final denied = stage == FaceStage.denied;
     final failed = stage == FaceStage.failed;
     return Screen(
-      title: 'Facial verification',
+      title: options.preview ? 'Facial verification' : 'Liveness check',
       preview: options.preview,
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
@@ -86,7 +93,8 @@ class FaceVerificationScreen extends StatelessWidget {
               FaceStage.introduction => 'Continue',
               FaceStage.permission =>
                 options.preview ? 'Preview positioning' : 'Continue to camera',
-              FaceStage.positioning => 'Open camera layout',
+              FaceStage.positioning =>
+                options.preview ? 'Open camera layout' : 'Open camera',
               FaceStage.processing => 'Back to verification',
               FaceStage.success => 'Back to verification',
               FaceStage.failed => 'Try again',
@@ -98,16 +106,7 @@ class FaceVerificationScreen extends StatelessWidget {
                 case FaceStage.introduction:
                   _open(context, FaceStage.permission);
                 case FaceStage.permission:
-                  if (options.preview) {
-                    _open(context, FaceStage.positioning);
-                  } else {
-                    unavailable(
-                      context,
-                      title: 'Camera service not connected',
-                      detail:
-                          'No camera permission was requested. An authorized verification SDK is needed before camera access and capture can begin.',
-                    );
-                  }
+                  _open(context, FaceStage.positioning);
                 case FaceStage.positioning:
                   _open(context, FaceStage.capture);
                 case FaceStage.failed:
@@ -141,7 +140,10 @@ class FaceVerificationScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 16),
-          const StatusChip('Tier 3 · Enhanced'),
+          if (options.preview)
+            const StatusChip('Tier 3 · Enhanced')
+          else
+            const StatusChip('Demo liveness check'),
           const SizedBox(height: 24),
           Container(
             width: 64,
@@ -181,11 +183,15 @@ class FaceVerificationScreen extends StatelessWidget {
             _Instruction(
               Icons.phone_android_outlined,
               'Hold your phone steady',
-              'Follow the on-screen prompts when capture starts.',
+              options.preview
+                  ? 'Follow the on-screen prompts when capture starts.'
+                  : 'Take one photo when you are ready.',
             ),
             const SizedBox(height: 24),
-            const Notice(
-              'Capture only starts with your permission. This preview does not access the camera or collect biometric data.',
+            Notice(
+              options.preview
+                  ? 'Capture only starts with your permission. This preview does not access the camera or collect biometric data.'
+                  : 'A single photo is assessed on the backend and discarded. Sign in to submit a capture.',
             ),
           ],
           if (stage == FaceStage.permission) ...[
@@ -202,14 +208,16 @@ class FaceVerificationScreen extends StatelessWidget {
                   const Divider(),
                   const SizedBox(height: 20),
                   const Text(
-                    'Before live capture is enabled, Credify must identify the verification provider and explain biometric use and retention.',
+                    'Credify uses a passive anti-spoofing model for this demo. The photo is sent to the server for assessment and is not stored there.',
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
-            const Notice(
-              'No camera permission is requested in this UI build.',
+            Notice(
+              options.preview
+                  ? 'No camera permission is requested in this preview.'
+                  : 'Android will ask for camera permission when you open the camera.',
               icon: Icons.info_outline_rounded,
             ),
           ],
@@ -236,24 +244,34 @@ class FaceVerificationScreen extends StatelessWidget {
             else
               const LinearProgressIndicator(),
             const SizedBox(height: 32),
-            const Notice(
-              'Sample processing state. No image was captured or submitted.',
+            Notice(
+              options.preview
+                  ? 'Sample processing state. No image was captured or submitted.'
+                  : 'Keep this screen open while the check finishes.',
               icon: Icons.info_outline_rounded,
             ),
           ],
           if (stage == FaceStage.success) ...[
-            const Panel(
+            Panel(
               child: Column(
                 children: [
-                  _CheckLine('Face match', 'Passed · sample'),
-                  SizedBox(height: 20),
-                  _CheckLine('Liveness check', 'Passed · sample'),
+                  _CheckLine(
+                    options.preview ? 'Face match' : 'Passive check',
+                    options.preview
+                        ? 'Passed · sample'
+                        : 'Live presentation likely',
+                  ),
+                  const SizedBox(height: 20),
+                  if (options.preview)
+                    const _CheckLine('Liveness check', 'Passed · sample'),
                 ],
               ),
             ),
             const SizedBox(height: 24),
-            const Notice(
-              'This is a preview outcome. Your account tier has not changed.',
+            Notice(
+              options.preview
+                  ? 'This is a preview outcome. Your account tier has not changed.'
+                  : 'This does not verify your identity or change your account tier.',
               icon: Icons.info_outline_rounded,
             ),
           ],
@@ -319,8 +337,7 @@ class _Instruction extends StatelessWidget {
 }
 
 class _CaptureScreen extends StatelessWidget {
-  const _CaptureScreen({required this.preview});
-  final bool preview;
+  const _CaptureScreen();
   @override
   Widget build(BuildContext context) => Theme(
     data: Brand.theme(Brightness.dark),

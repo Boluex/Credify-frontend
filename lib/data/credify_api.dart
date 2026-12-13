@@ -215,6 +215,24 @@ class CredifyApi {
     return _parse(TransferRecord.fromJson, json);
   }
 
+  Future<LivenessResult> createLivenessAttempt() async {
+    final json = await _requestProtectedJson('POST', '/liveness/attempts');
+    return _parse(LivenessResult.fromJson, json);
+  }
+
+  Future<LivenessResult> submitLivenessCapture(
+    String attemptId,
+    List<int> jpeg,
+  ) async {
+    final response = await _requestProtected(
+      'POST',
+      '/liveness/attempts/$attemptId/capture',
+      headers: {'Content-Type': 'image/jpeg'},
+      bytes: jpeg,
+    );
+    return _parse(LivenessResult.fromJson, _decodeObject(response));
+  }
+
   void close() {
     if (_ownsClient) _client.close();
   }
@@ -251,6 +269,7 @@ class CredifyApi {
     Map<String, String>? query,
     Map<String, String>? headers,
     Object? body,
+    List<int>? bytes,
   }) async {
     final current = await _sessionStore.read();
     if (current == null) throw _unauthenticated();
@@ -261,6 +280,7 @@ class CredifyApi {
       query: query,
       headers: {...?headers, 'Authorization': 'Bearer ${current.accessToken}'},
       body: body,
+      bytes: bytes,
     );
     if (first.statusCode != 401) return first;
 
@@ -281,6 +301,7 @@ class CredifyApi {
         'Authorization': 'Bearer ${refreshed.accessToken}',
       },
       body: body,
+      bytes: bytes,
     );
     if (retried.statusCode == 401) {
       await _sessionStore.clear();
@@ -294,6 +315,7 @@ class CredifyApi {
     Map<String, String>? query,
     Map<String, String>? headers,
     Object? body,
+    List<int>? bytes,
   }) async {
     final uri = _uri(path, query);
     final requestHeaders = <String, String>{
@@ -304,6 +326,7 @@ class CredifyApi {
     try {
       final request = http.Request(method, uri)..headers.addAll(requestHeaders);
       if (body != null) request.body = jsonEncode(body);
+      if (bytes != null) request.bodyBytes = bytes;
       final streamed = await _client.send(request).timeout(timeout);
       return await http.Response.fromStream(streamed).timeout(timeout);
     } on TimeoutException {
@@ -398,6 +421,25 @@ class CredifyApi {
     message: 'Sign in again to continue.',
     statusCode: 401,
   );
+}
+
+class LivenessResult {
+  const LivenessResult({required this.id, required this.status, this.reason});
+  final String id;
+  final String status;
+  final String? reason;
+
+  factory LivenessResult.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final status = json['status'];
+    final reason = json['reason'];
+    if (id is! String ||
+        status is! String ||
+        (reason != null && reason is! String)) {
+      throw const FormatException('Invalid liveness result');
+    }
+    return LivenessResult(id: id, status: status, reason: reason as String?);
+  }
 }
 
 Uri _normalizeBaseUri(String baseUrl) {
