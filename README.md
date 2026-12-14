@@ -51,6 +51,11 @@ production launch.
 
 ## Test on an Android phone with an APK
 
+For the OTA-enabled USB-phone pilot and patch workflow, see
+[Android OTA](docs/ANDROID_OTA.md). The debug APK commands below remain useful
+for local development; APKs built with `flutter build` do not receive Shorebird
+patches.
+
 Build the local test APK from the repository root:
 
 ```sh

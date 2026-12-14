@@ -386,15 +386,15 @@ class PrivacyScreen extends StatelessWidget {
         else ...[
           const SectionLabel('What this interface collects'),
           const Text(
-            'This UI build does not upload identity numbers, camera images or biometric data. Identity inputs remain in memory while the form is open and are cleared when the form is closed or when you continue.',
+            'Identity form previews keep typed numbers in memory while the form is open and clear them when you leave. The live liveness demo sends one camera photo to the Credify backend for an anti-spoofing assessment. The backend does not store the photo; the app deletes its temporary photo after the attempt finishes.',
           ),
           const SectionLabel('Before a live check'),
           const Text(
-            'Credify must explain which authorized provider will receive your information, why it is needed, how it is protected, and how long it is retained. You must be able to review this information before consenting.',
+            'The liveness demo uses a passive model on the Credify backend. It does not match your face to an identity record or change your account tier. Any official identity check needs separate provider and privacy information before it begins.',
           ),
           const SectionLabel('Your controls'),
           const Text(
-            'You can leave the flow before submission. Camera capture must require your permission. Account data requests and support routes must be connected before launch.',
+            'You choose when to take a photo and can leave before capture. Android camera permission can be changed in device settings.',
           ),
           const SizedBox(height: 24),
           const Notice(
