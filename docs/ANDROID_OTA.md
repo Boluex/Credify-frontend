@@ -30,6 +30,8 @@ The first Shorebird release is built with
 `API_BASE_URL=http://127.0.0.1:8000/api/v1`. `adb reverse` must remain active
 when the phone needs the local API. Shorebird downloads patches from its own
 service over the phone's internet connection; it does not host the Credify API.
+The Android release network policy permits cleartext HTTP only to loopback for
+this USB pilot; other HTTP destinations remain blocked.
 
 ## Subsequent Dart changes
 
