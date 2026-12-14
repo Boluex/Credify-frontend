@@ -47,7 +47,7 @@ class WelcomeScreen extends StatelessWidget {
                   const _WelcomeStep(
                     '03',
                     'Prepare a transfer request.',
-                    'A request is not a payment and does not send money.',
+                    'Preparing a transfer request does not send money.',
                   ),
                   const SizedBox(height: 48),
                   ActionButton(
