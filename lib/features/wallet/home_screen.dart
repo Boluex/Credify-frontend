@@ -13,86 +13,27 @@ class WalletShell extends StatefulWidget {
 }
 
 class _WalletShellState extends State<WalletShell> {
-  late int _index = widget.initialIndex;
+  late final int _index = widget.initialIndex;
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: _index == 0
+        ? null
+        : AppBar(
+            leading: IconButton(
+              tooltip: 'Back to home',
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () => context.go('/home'),
+            ),
+          ),
     body: SafeArea(
       bottom: false,
       child: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(onActivity: () => setState(() => _index = 1)),
+          HomeScreen(onActivity: () => context.go('/activity')),
           const ActivityScreen(),
           const ProfileScreen(),
         ],
-      ),
-    ),
-    bottomNavigationBar: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(48, 8, 48, 16),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: Brand.ink,
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: const Color(0xFF46535B)),
-        ),
-        child: Row(
-          children: [
-            for (final (i, icon, label) in [
-              (0, Icons.home_outlined, 'Home'),
-              (1, Icons.receipt_long_outlined, 'Activity'),
-              (2, Icons.person_outline_rounded, 'Profile'),
-            ])
-              Expanded(
-                child: Semantics(
-                  label: label,
-                  excludeSemantics: true,
-                  onTap: () => setState(() => _index = i),
-                  selected: i == _index,
-                  button: true,
-                  child: InkWell(
-                    onTap: () => setState(() => _index = i),
-                    borderRadius: BorderRadius.circular(24),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: i == _index ? Colors.white : Colors.transparent,
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            icon,
-                            size: 24,
-                            color: i == _index
-                                ? Brand.ink
-                                : const Color(0xFFC4CDD2),
-                          ),
-                          if (i == _index) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                label,
-                                style: context.text.labelLarge?.copyWith(
-                                  color: Brand.ink,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     ),
   );
@@ -116,10 +57,15 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_lastAuthenticated != state.isAuthenticated) {
       _lastAuthenticated = state.isAuthenticated;
       if (state.isAuthenticated) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (mounted) {
             state.loadWallet();
             state.loadTransferHistory();
+            try {
+              await state.refreshUpcomingCelebrations();
+            } catch (_) {
+              // Existing choices remain visible if the calendar is unavailable.
+            }
           }
         });
       }
@@ -130,8 +76,26 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final appState = AppScope.of(context);
     final wallet = appState.wallet;
+    final nextCelebration = appState.upcomingCelebrations.firstOrNull;
+    final nextCelebrationName = switch (nextCelebration?.event) {
+      'mothers_day' => 'Mother’s Day',
+      'fathers_day' => 'Father’s Day',
+      'workers_day' => 'Workers’ Day',
+      'christmas' => 'Christmas',
+      'eid_al_adha' => 'Eid al-Adha',
+      'new_year' => 'New Year',
+      'birthday' => 'Birthday',
+      _ => null,
+    };
+    final celebrationSummary = nextCelebration == null
+        ? 'Choose the moments you want to celebrate.'
+        : nextCelebration.today
+        ? '$nextCelebrationName is today!'
+        : nextCelebration.date == null
+        ? '$nextCelebrationName date pending confirmation.'
+        : '$nextCelebrationName · ${MaterialLocalizations.of(context).formatMediumDate(nextCelebration.date!)}';
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -337,6 +301,42 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
+          if (appState.isAuthenticated) ...[
+            const SizedBox(height: 16),
+            InkWell(
+              onTap: () => context.go(
+                nextCelebration == null
+                    ? '/celebrations'
+                    : '/celebrations/cards',
+              ),
+              borderRadius: BorderRadius.circular(16),
+              child: Panel(
+                color: Brand.pale,
+                child: Row(
+                  children: [
+                    const Icon(Icons.celebration_rounded, color: Brand.deep),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            nextCelebration?.today == true
+                                ? 'Celebrate today'
+                                : 'Upcoming celebrations',
+                            style: context.text.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(celebrationSummary),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
+              ),
+            ),
+          ],
           SectionLabel(
             'Recent activity',
             action: 'See all',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:credify/data/credify_api.dart';
@@ -5,105 +7,119 @@ import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 32),
-                  const BrandLogo(width: 160),
-                  const SizedBox(height: 64),
-                  Text(
-                    'Your money,\nmoving.',
-                    style: context.text.headlineLarge,
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation;
+  Timer? _minimumDisplay;
+  bool _readyToNavigate = false;
+  bool _navigating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _animation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..forward();
+    _minimumDisplay = Timer(const Duration(milliseconds: 1600), () {
+      if (!mounted) return;
+      setState(() => _readyToNavigate = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _minimumDisplay?.cancel();
+    _animation.dispose();
+    super.dispose();
+  }
+
+  void _navigateWhenReady(AppState state) {
+    if (!_readyToNavigate || state.restoringSession || _navigating) return;
+    _navigating = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(
+        !state.isAuthenticated
+            ? '/login'
+            : state.celebrations?.onboardingCompleted == false
+            ? '/celebrations/welcome'
+            : '/home',
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _navigateWhenReady(AppScope.of(context));
+    final motionDisabled = MediaQuery.disableAnimationsOf(context);
+    final fade = CurvedAnimation(parent: _animation, curve: Curves.easeOut);
+    final scale = Tween<double>(
+      begin: 0.82,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _animation, curve: Curves.easeOutBack));
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6FAF8),
+      body: SafeArea(
+        child: Center(
+          child: Semantics(
+            label: 'Credify is loading',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 260,
+                  height: 260,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      for (final diameter in [260.0, 214.0])
+                        Container(
+                          width: diameter,
+                          height: diameter,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Brand.deep.withValues(alpha: 0.08),
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      motionDisabled
+                          ? const BrandLogo(width: 192)
+                          : FadeTransition(
+                              opacity: fade,
+                              child: ScaleTransition(
+                                scale: scale,
+                                child: const BrandLogo(width: 192),
+                              ),
+                            ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Create an account, check your wallet setup, and prepare Credify transfer requests.',
-                    style: context.text.bodyLarge?.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: 72,
+                  child: LinearProgressIndicator(
+                    minHeight: 3,
+                    borderRadius: BorderRadius.circular(4),
+                    backgroundColor: Brand.deep.withValues(alpha: 0.12),
                   ),
-                  const SizedBox(height: 32),
-                  const _WelcomeStep(
-                    '01',
-                    'Create an account.',
-                    'Sign up with your name and email or phone number.',
-                  ),
-                  const _WelcomeStep(
-                    '02',
-                    'Check your wallet.',
-                    'A wallet appears when account setup is available.',
-                  ),
-                  const _WelcomeStep(
-                    '03',
-                    'Prepare a transfer request.',
-                    'Preparing a transfer request does not send money.',
-                  ),
-                  const SizedBox(height: 48),
-                  ActionButton(
-                    'Get started',
-                    onPressed: () => context.go('/signup'),
-                  ),
-                  const SizedBox(height: 8),
-                  ActionButton(
-                    'I already have an account',
-                    outline: true,
-                    onPressed: () => context.go('/login'),
-                  ),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => context.go('/home'),
-                      child: const Text('Explore the interface preview'),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _WelcomeStep extends StatelessWidget {
-  const _WelcomeStep(this.number, this.title, this.subtitle);
-  final String number, title, subtitle;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          number,
-          style: context.text.labelLarge?.copyWith(
-            color: context.colors.primary,
-          ),
-        ),
-        const SizedBox(width: 20),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: context.text.titleLarge),
-              Text(subtitle, style: context.text.bodyMedium),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 class AuthScreen extends StatefulWidget {
@@ -141,7 +157,14 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       if (widget.login) {
         await appState.login(contact: contact, password: password);
-        if (mounted) context.go('/home');
+        if (mounted) {
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            appState.celebrations?.onboardingCompleted == false
+                ? '/celebrations/welcome'
+                : '/home',
+            (_) => false,
+          );
+        }
       } else {
         await appState.register(
           fullName: fullName,

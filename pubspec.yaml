@@ -1,7 +1,7 @@
 name: credify
 description: Credify mobile interface, based on the supplied product designs.
 publish_to: none
-version: 1.0.0+1
+version: 2.0.0+2
 environment:
   sdk: ^3.9.2
 dependencies:
@@ -20,6 +20,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/images/celebrations/
     - shorebird.yaml
   fonts:
     - family: Inter

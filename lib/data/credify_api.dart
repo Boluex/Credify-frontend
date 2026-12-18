@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'celebrations.dart';
 import 'session_store.dart';
 
 const _apiBaseUrl = String.fromEnvironment(
@@ -144,6 +145,45 @@ class CredifyApi {
   Future<CredifyUser> getMe() async {
     final json = await _requestProtectedJson('GET', '/me');
     return _parse(CredifyUser.fromJson, json);
+  }
+
+  Future<CelebrationPreferences> getCelebrations() async {
+    final json = await _requestProtectedJson('GET', '/me/celebrations');
+    return CelebrationPreferences.fromJson(json);
+  }
+
+  Future<CelebrationPreferences> putCelebrations(
+    Map<String, bool> events, {
+    bool birthdayDateChanged = false,
+    int? birthdayMonth,
+    int? birthdayDay,
+  }) async {
+    final json = await _requestProtectedJson(
+      'PUT',
+      '/me/celebrations',
+      body: {
+        'events': events,
+        'onboarding_completed': true,
+        if (birthdayDateChanged) 'birthday_month': birthdayMonth,
+        if (birthdayDateChanged) 'birthday_day': birthdayDay,
+      },
+    );
+    return CelebrationPreferences.fromJson(json);
+  }
+
+  Future<List<UpcomingCelebration>> getUpcomingCelebrations() async {
+    final response = await _requestProtected(
+      'GET',
+      '/me/celebrations/upcoming',
+    );
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return UpcomingCelebration.fromJson(item);
+        })
+        .toList(growable: false);
   }
 
   Future<WalletAccount> getWallet() async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../features/auth/auth_screens.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/profile/celebration_screen.dart';
 import '../features/services/product_screens.dart';
 import '../features/services/purchase_screen.dart';
 import '../features/verification/face_screen.dart';
@@ -52,6 +53,9 @@ Route<dynamic> buildRoute(RouteSettings settings) {
       '/' || '/home' => const WalletShell(),
       '/activity' => const WalletShell(initialIndex: 1),
       '/profile' => const WalletShell(initialIndex: 2),
+      '/celebrations/welcome' => const CelebrationScreen(onboarding: true),
+      '/celebrations' => const CelebrationScreen(),
+      '/celebrations/cards' => const CelebrationGalleryScreen(),
       '/welcome' => const WelcomeScreen(),
       '/signup' => const AuthScreen(),
       '/login' => const AuthScreen(login: true),

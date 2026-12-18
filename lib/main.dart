@@ -32,7 +32,7 @@ class _CredifyAppState extends State<CredifyApp> {
         switch (Uri.base.queryParameters['theme']) {
           'dark' => ThemeMode.dark,
           'light' => ThemeMode.light,
-          _ => ThemeMode.system,
+          _ => ThemeMode.light,
         };
   }
 

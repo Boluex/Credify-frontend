@@ -140,6 +140,13 @@ class ProfileScreen extends StatelessWidget {
             onTap: () => context.go('/notification-settings'),
           ),
           const Divider(),
+          MenuRow(
+            'Celebration reminders',
+            icon: Icons.celebration_outlined,
+            subtitle: 'Choose the days you want to celebrate',
+            onTap: () => context.go('/celebrations'),
+          ),
+          const Divider(),
           const MenuRow(
             'Currency',
             icon: Icons.payments_outlined,

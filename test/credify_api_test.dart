@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:credify/data/credify_api.dart';
+import 'package:credify/data/celebrations.dart';
 import 'package:credify/data/models.dart';
 import 'package:credify/data/session_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -253,6 +254,115 @@ void main() {
         expect(error.toString(), isNot(contains('private')));
         expect(error.message, isNot(contains('private')));
       }
+      api.close();
+    });
+
+    test('loads and saves owner celebration choices', () async {
+      final requests = <http.Request>[];
+      final api = CredifyApi(
+        baseUrl: 'http://localhost:8000/api/v1',
+        sessionStore: MemorySessionStore(initialSession: session()),
+        client: MockClient((request) async {
+          requests.add(request);
+          return http.Response(
+            jsonEncode({
+              'events': request.method == 'PUT'
+                  ? (jsonDecode(request.body) as Map<String, dynamic>)['events']
+                  : CelebrationPreferences.defaults,
+              'onboarding_completed': request.method == 'PUT',
+              'birthday_month': null,
+              'birthday_day': null,
+            }),
+            200,
+          );
+        }),
+      );
+
+      final initial = await api.getCelebrations();
+      final chosen = {...initial.events, 'christmas': true};
+      final saved = await api.putCelebrations(chosen);
+
+      expect(initial.onboardingCompleted, isFalse);
+      expect(initial.events['eid_al_adha'], isFalse);
+      expect(saved.onboardingCompleted, isTrue);
+      expect(saved.events['christmas'], isTrue);
+      expect(
+        requests.map((r) => r.url.path),
+        everyElement('/api/v1/me/celebrations'),
+      );
+      expect(
+        requests.every(
+          (r) => r.headers['authorization'] == 'Bearer access-secret',
+        ),
+        isTrue,
+      );
+      expect(jsonDecode(requests.last.body), {
+        'events': chosen,
+        'onboarding_completed': true,
+      });
+      api.close();
+    });
+
+    test('parses upcoming dates and leaves unconfirmed Eid undated', () async {
+      final api = CredifyApi(
+        baseUrl: 'http://localhost:8000/api/v1',
+        sessionStore: MemorySessionStore(initialSession: session()),
+        client: MockClient(
+          (request) async => http.Response(
+            jsonEncode([
+              {
+                'event': 'birthday',
+                'date': '2027-03-08',
+                'date_status': 'rule',
+                'today': false,
+              },
+              {
+                'event': 'eid_al_adha',
+                'date': null,
+                'date_status': 'pending_confirmation',
+                'today': false,
+              },
+            ]),
+            200,
+          ),
+        ),
+      );
+      final events = await api.getUpcomingCelebrations();
+      expect(events.first.event, 'birthday');
+      expect(events.first.date, DateTime(2027, 3, 8));
+      expect(events.last.date, isNull);
+      expect(events.last.dateStatus, 'pending_confirmation');
+      api.close();
+    });
+
+    test('sends a manual birthday month and day only when edited', () async {
+      late Map<String, dynamic> payload;
+      final api = CredifyApi(
+        baseUrl: 'http://localhost:8000/api/v1',
+        sessionStore: MemorySessionStore(initialSession: session()),
+        client: MockClient((request) async {
+          payload = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'events': payload['events'],
+              'onboarding_completed': true,
+              'birthday_month': payload['birthday_month'],
+              'birthday_day': payload['birthday_day'],
+              'birthday_source': 'manual',
+            }),
+            200,
+          );
+        }),
+      );
+      final saved = await api.putCelebrations(
+        CelebrationPreferences.defaults,
+        birthdayDateChanged: true,
+        birthdayMonth: 2,
+        birthdayDay: 29,
+      );
+      expect(payload['birthday_month'], 2);
+      expect(payload['birthday_day'], 29);
+      expect(saved.birthdaySource, 'manual');
       api.close();
     });
 

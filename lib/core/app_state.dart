@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import '../data/credify_api.dart';
 import '../data/models.dart';
+import '../data/celebrations.dart';
 
 /// UI preferences only. Never stores identity numbers, passwords, PINs or images.
 class AppState extends ChangeNotifier {
   AppState({required this.api});
 
   final CredifyApi api;
-  ThemeMode themeMode = ThemeMode.system;
+  ThemeMode themeMode = ThemeMode.light;
   bool notifications = true;
   CredifySession? session;
   CredifyUser? user;
+  CelebrationPreferences? celebrations;
+  List<UpcomingCelebration> upcomingCelebrations = const [];
   bool restoringSession = true;
   bool busy = false;
 
@@ -40,11 +43,21 @@ class AppState extends ChangeNotifier {
             user = null;
           }
         }
+        if (session != null) {
+          try {
+            celebrations = await api.getCelebrations();
+            upcomingCelebrations = await api.getUpcomingCelebrations();
+          } catch (_) {
+            // Keep sign-in usable if optional preferences are unavailable.
+          }
+        }
       }
     } catch (_) {
       // A storage or network failure must not crash the design shell.
       session = null;
       user = null;
+      celebrations = null;
+      upcomingCelebrations = const [];
     } finally {
       restoringSession = false;
       notifyListeners();
@@ -79,6 +92,14 @@ class AppState extends ChangeNotifier {
     try {
       session = await api.login(contact: contact, password: password);
       user = session!.user;
+      celebrations = null;
+      upcomingCelebrations = const [];
+      try {
+        celebrations = await api.getCelebrations();
+        upcomingCelebrations = await api.getUpcomingCelebrations();
+      } catch (_) {
+        // The preferences screen can be opened again from settings.
+      }
       wallet = null;
       transferHistory = null;
       beneficiaries = const [];
@@ -97,6 +118,8 @@ class AppState extends ChangeNotifier {
       busy = false;
       session = null;
       user = null;
+      celebrations = null;
+      upcomingCelebrations = const [];
       wallet = null;
       walletErrorCode = null;
       transferHistory = null;
@@ -105,6 +128,38 @@ class AppState extends ChangeNotifier {
       beneficiariesErrorCode = null;
       notifyListeners();
     }
+  }
+
+  Future<void> saveCelebrations(
+    Map<String, bool> events, {
+    bool birthdayDateChanged = false,
+    int? birthdayMonth,
+    int? birthdayDay,
+  }) async {
+    celebrations = await api.putCelebrations(
+      events,
+      birthdayDateChanged: birthdayDateChanged,
+      birthdayMonth: birthdayMonth,
+      birthdayDay: birthdayDay,
+    );
+    try {
+      upcomingCelebrations = await api.getUpcomingCelebrations();
+    } catch (_) {
+      upcomingCelebrations = const [];
+    }
+    notifyListeners();
+  }
+
+  Future<CelebrationPreferences> refreshCelebrations() async {
+    final value = await api.getCelebrations();
+    celebrations = value;
+    notifyListeners();
+    return value;
+  }
+
+  Future<void> refreshUpcomingCelebrations() async {
+    upcomingCelebrations = await api.getUpcomingCelebrations();
+    notifyListeners();
   }
 
   Future<void> loadWallet() async {

@@ -163,18 +163,21 @@ void main() {
       tester.view.resetViewInsets();
     }
   });
-  testWidgets('all navigation destinations have accessible names', (
+  testWidgets('wallet has no bottom bar and activity remains reachable', (
     tester,
   ) async {
     resetView(tester);
     final handle = tester.ensureSemantics();
     await pumpApp(tester, '/');
-    for (final label in ['Home', 'Activity', 'Profile']) {
-      expect(find.bySemanticsLabel(label), findsOneWidget);
-    }
-    await tester.tap(find.bySemanticsLabel('Activity'));
+    expect(find.bySemanticsLabel('Home'), findsNothing);
+    expect(find.bySemanticsLabel('Activity'), findsNothing);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Profile'), findsOneWidget);
+    await tester.ensureVisible(find.text('See all'));
+    await tester.tap(find.text('See all'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to view activity'), findsOneWidget);
+    expect(find.byTooltip('Back to home'), findsOneWidget);
     handle.dispose();
   });
   testWidgets('guest profile does not invent account verification data', (

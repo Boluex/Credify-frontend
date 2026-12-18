@@ -87,7 +87,14 @@ API should use HTTPS. Release builds do not include that debug configuration.
 Installing the APK does not provision wallets, enable transfer policy, or
 connect real-money execution.
 
-Open **Profile → Account verification** for the tier experience. Open **Profile → Interface previews** to review every KYC/liveness state, sample transactions, QR and payment outcomes. Preview successes never change account status. Appearance is under Profile; system appearance is the default.
+Open **Profile → Account verification** for the tier experience. Open **Profile → Interface previews** to review every KYC/liveness state, sample transactions, QR and payment outcomes. Preview successes never change account status. Appearance is under Profile; light appearance is the default.
+Credify opens with an animated logo, then shows login when there is no saved
+session. Light appearance is the default. After first sign-in, customers can
+choose celebration occasions or skip them; choices and an optional birthday
+month/day can be edited later under **Profile → Celebration reminders**. The
+home screen shows the next selected occasion and an in-app greeting card on its
+day. Birthday dates entered here are for celebrations only, not identity
+verification. OS push reminders are not implemented.
 
 ```sh
 flutter analyze
