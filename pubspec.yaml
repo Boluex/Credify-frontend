@@ -1,7 +1,7 @@
 name: credify
 description: Credify mobile interface, based on the supplied product designs.
 publish_to: none
-version: 2.0.0+2
+version: 2.0.1+3
 environment:
   sdk: ^3.9.2
 dependencies:

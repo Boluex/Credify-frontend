@@ -4,9 +4,9 @@ Credify uses Shorebird for a **USB-phone test build**. `shorebird.yaml` pins
 Flutter 3.35.7 because Shorebird documents a Dart/Flutter mismatch for the
 workspace's system Flutter 3.35.3. Automatic patch checks remain enabled.
 The Android app ID is `app.credify.credify`, and the current version is
-`2.0.0+2` (Shorebird app ID `407540bd-3e42-4eaf-8fc0-7b96fc945c75`).
-Release `2.0.0+2` is published; release `1.0.0+1` and its stable patch 1 remain
-available for older installs. This pilot
+`2.0.1+3` (Shorebird app ID `407540bd-3e42-4eaf-8fc0-7b96fc945c75`).
+Release `2.0.1+3` is published; earlier releases `2.0.0+2` and `1.0.0+1` (with
+stable patch 1) remain available for older installs. This pilot
 uses the existing Android debug signing key. Keep it on the same development
 machine for pilot builds; set up a durable release key before broader
 distribution. Switching signing keys requires reinstalling the
@@ -43,18 +43,18 @@ against the exact installed release and with the same Dart define:
 
 ```sh
 ~/.shorebird/bin/shorebird patch android \
-  --release-version=2.0.0+2 --track=staging \
+  --release-version=2.0.1+3 --track=staging \
   --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1 \
-  -- --target-platform=android-arm64
+  -- --target-platform=android-arm64 --no-tree-shake-icons
 ```
 
 Preview on a connected device, then promote the verified patch to `stable`:
 
 ```sh
 ~/.shorebird/bin/shorebird preview --platform=android \
-  --device-id=<adb-device-id> --release-version=2.0.0+2 --track=staging
+  --device-id=<adb-device-id> --release-version=2.0.1+3 --track=staging
 ~/.shorebird/bin/shorebird patches promote \
-  --release-version=2.0.0+2 --patch-number=<patch-number> --track=stable
+  --release-version=2.0.1+3 --patch-number=<patch-number> --track=stable
 ```
 
 `shorebird preview` reinstalls the app and clears its data on Android. Use it
@@ -100,6 +100,24 @@ light theme, narrower home side padding, removed bottom navigation, celebration
 preferences/cards, and seven new art assets. The backend API remains local to
 this development machine, so remote users need a hosted backend and a release
 configured for its HTTPS URL.
+
+On 2026-12-24, the Flutter UI was redesigned with a modern fintech theme, a full
+deep-emerald (`#087254`) animated splash screen, and a matching native Android
+launch window (`values/colors.xml`, `drawable/launch_background.xml`,
+`drawable-v21/launch_background.xml`, `values-v31/styles.xml`, and
+`values-night-v31/styles.xml`), and the Nearby feature was removed from the
+frontend (the backend had no Nearby code). Patching `2.0.0+2` directly was
+skipped because the redesign added new Material icons that caused a tree-shaken
+`MaterialIcons-Regular.otf` asset diff against `2.0.0+2`. Instead, release
+`2.0.1+3` was published with `--no-tree-shake-icons` so future Dart-only patches
+targeting `--release-version=2.0.1+3` can add Material icons without asset
+diffs. Before publication, `flutter analyze` reported no issues and all 34
+Flutter tests passed. The `2.0.1+3` APK was installed on `EE441L038512` (Redmi
+24048RN6CG) with `adb install -r` (retaining the 2026-12-14 first-install time
+and reporting `versionCode=3` / `versionName=2.0.1`), ADB reverse `tcp:8000`
+was active, the local backend `/api/v1/health/ready` returned `ready`, and live
+device captures confirmed the seamless green native-to-Flutter splash and
+redesigned screens with no runtime errors in `logcat`.
 
 Sources: https://docs.shorebird.dev/code-push/release/
 https://docs.shorebird.dev/code-push/patch/

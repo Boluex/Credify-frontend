@@ -1,6 +1,6 @@
 # Credify
 
-Flutter UI based on the supplied Credify mobile design export and official brand guide. Includes bank-only wallet funding, the existing product journeys, configurable verification tiers, BVN/NIN forms and the facial/liveness interface.
+Flutter UI based on the supplied Credify mobile design export and official brand guide. Includes bank-only wallet funding, the existing product journeys, configurable verification tiers, BVN/NIN forms and the facial/liveness interface. The UI was redesigned on 2026-12-24 with modern fintech styling and a matching green native/Flutter splash screen, and the Nearby feature was removed.
 
 The starting workspace had design documents but **no existing Flutter source**. This is an implementation from those references. The Flutter client connects to the backend for account registration and login, wallet reads, internal beneficiary management, transfer-intent creation, and transfer history. A transfer intent is a request record only; it does not move money. Phone verification, external bank funding, Emergency Lock/Shield, no-receipt operations review, and the remaining payment previews are not connected.
 
