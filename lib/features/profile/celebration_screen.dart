@@ -122,7 +122,7 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
           width: double.infinity,
           height: 190,
           decoration: BoxDecoration(
-            color: Brand.pale,
+            color: context.tint,
             borderRadius: BorderRadius.circular(24),
           ),
           child: ClipRRect(
@@ -203,7 +203,7 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Panel(
-        color: Brand.pale,
+        color: context.tint,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -375,7 +375,7 @@ class _CelebrationGalleryScreenState extends State<CelebrationGalleryScreen> {
                           Text(
                             dateLabel,
                             style: context.text.labelLarge?.copyWith(
-                              color: Brand.deep,
+                              color: context.colors.primary,
                             ),
                           ),
                           const SizedBox(height: 8),

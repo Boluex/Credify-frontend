@@ -33,92 +33,129 @@ class _FundingScreenState extends State<FundingScreen> {
           'Add money your way.',
           subtitle: 'Fund with a bank transfer or a linked bank account.',
         ),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('Bank transfer')),
-              ButtonSegment(value: true, label: Text('Linked bank')),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _MethodOption(
+                  label: 'Bank transfer',
+                  icon: Icons.account_balance_outlined,
+                  selected: !_linked,
+                  onTap: () => setState(() => _linked = false),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MethodOption(
+                  label: 'Linked bank',
+                  icon: Icons.link_rounded,
+                  selected: _linked,
+                  onTap: () => setState(() => _linked = true),
+                ),
+              ),
             ],
-            selected: {_linked},
-            onSelectionChanged: (v) => setState(() => _linked = v.first),
-            style: ButtonStyle(
-              minimumSize: WidgetStateProperty.all(const Size(48, 52)),
-              textStyle: WidgetStateProperty.all(context.text.labelLarge),
-            ),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         if (!_linked) ...[
           Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.account_balance_outlined,
-                  color: context.colors.primary,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: context.tint,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.account_balance_outlined,
+                    color: context.colors.primary,
+                  ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 Text('Your dedicated account', style: context.text.titleMedium),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text('Not assigned yet', style: context.text.headlineSmall),
-                const SizedBox(height: 12),
-                const Text(
+                const SizedBox(height: 10),
+                Text(
                   'Complete account setup to get your bank transfer details when the funding service is available.',
+                  style: context.text.bodyMedium,
                 ),
               ],
             ),
           ),
           const SectionLabel('How bank transfer funding works'),
-          const _FundingStep(
-            '1',
-            'Get your account details',
-            'Your account name, number and partner bank will appear here.',
+          const Panel(
+            child: Column(
+              children: [
+                _FundingStep(
+                  '1',
+                  'Get your account details',
+                  'Your account name, number and partner bank will appear here.',
+                ),
+                Divider(height: 20),
+                _FundingStep(
+                  '2',
+                  'Open your bank app',
+                  'Send money to your dedicated account using a bank transfer.',
+                ),
+                Divider(height: 20),
+                _FundingStep(
+                  '3',
+                  'Wait for confirmation',
+                  'Your wallet updates only after the transfer is confirmed.',
+                ),
+              ],
+            ),
           ),
-          const _FundingStep(
-            '2',
-            'Open your bank app',
-            'Send money to your dedicated account using a bank transfer.',
-          ),
-          const _FundingStep(
-            '3',
-            'Wait for confirmation',
-            'Your wallet updates only after the transfer is confirmed.',
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           const Notice(
             'Use only the account details shown in your signed-in Credify account. No account number has been generated in this preview.',
             icon: Icons.info_outline_rounded,
           ),
         ] else ...[
-          Form(
-            key: _form,
-            child: LabeledField(
-              'Amount (NGN)',
-              controller: _amount,
-              hint: '0.00',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              formatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Form(
+                  key: _form,
+                  child: LabeledField(
+                    'Amount (NGN)',
+                    controller: _amount,
+                    hint: '0.00',
+                    prefixText: '₦ ',
+                    textStyle: context.text.headlineMedium?.copyWith(
+                      fontSize: 28,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    formatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
+                    validator: validateAmount,
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [1000, 2000, 5000, 10000]
+                      .map(
+                        (v) => ActionChip(
+                          label: Text('₦$v'),
+                          onPressed: () => setState(() => _amount.text = '$v'),
+                        ),
+                      )
+                      .toList(),
+                ),
               ],
-              validator: validateAmount,
             ),
           ),
-          Wrap(
-            spacing: 8,
-            children: [1000, 2000, 5000, 10000]
-                .map(
-                  (v) => ActionChip(
-                    label: Text('₦$v'),
-                    onPressed: () => setState(() => _amount.text = '$v'),
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           const Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,7 +171,7 @@ class _FundingScreenState extends State<FundingScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           const Notice(
             'Any fees and authorization requirements will be shown before you confirm funding.',
           ),
@@ -144,25 +181,99 @@ class _FundingScreenState extends State<FundingScreen> {
   );
 }
 
+class _MethodOption extends StatelessWidget {
+  const _MethodOption({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(20),
+    child: Panel(
+      padding: const EdgeInsets.all(14),
+      color: selected ? context.tint : context.colors.surface,
+      borderColor: selected ? context.colors.primary : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? context.colors.surface.withValues(
+                          alpha: context.dark ? 0.25 : 0.85,
+                        )
+                      : context.tint,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: selected
+                      ? context.colors.primary
+                      : context.colors.onSurfaceVariant,
+                ),
+              ),
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                size: 20,
+                color: selected
+                    ? context.colors.primary
+                    : context.colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            label,
+            style: context.text.labelLarge?.copyWith(
+              color: selected
+                  ? context.colors.primary
+                  : context.colors.onSurface,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _FundingStep extends StatelessWidget {
   const _FundingStep(this.number, this.title, this.description);
   final String number, title, description;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
+        Container(
           width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: context.tint,
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
           child: Text(
             number,
-            style: context.text.titleMedium?.copyWith(
+            style: context.text.labelLarge?.copyWith(
               color: context.colors.primary,
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,15 +308,18 @@ class BanksScreen extends StatelessWidget {
       'Link a bank account',
       onPressed: () => context.go('/banks/link'),
     ),
-    child: Column(
+    child: const Column(
       children: [
-        EmptyState(
-          icon: Icons.account_balance_outlined,
-          title: 'Your banks, together.',
-          description:
-              'Link an external bank account to fund your Credify wallet.',
+        Panel(
+          child: EmptyState(
+            icon: Icons.account_balance_outlined,
+            title: 'Your banks, together.',
+            description:
+                'Link an external bank account to fund your Credify wallet.',
+          ),
         ),
-        const Notice(
+        SizedBox(height: 16),
+        Notice(
           'Only connect accounts in your name. Credify will never ask you to share your bank password in a form.',
         ),
       ],
@@ -268,34 +382,43 @@ class _LinkBankScreenState extends State<LinkBankScreen> {
               prefixIcon: Icon(Icons.search_rounded),
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
+          const SizedBox(height: 14),
+          Text(
             'Sample bank directory · Availability will be confirmed by the connection service.',
+            style: context.text.bodySmall,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (banks.isEmpty)
-            const EmptyState(
-              icon: Icons.search_off_rounded,
-              title: 'No matching banks',
-              description: 'Try a different bank name.',
+            const Panel(
+              child: EmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'No matching banks',
+                description: 'Try a different bank name.',
+              ),
+            )
+          else
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: RadioGroup<String>(
+                groupValue: _selected,
+                onChanged: (v) => setState(() => _selected = v),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < banks.length; i++) ...[
+                      if (i > 0) const Divider(indent: 52),
+                      RadioListTile<String>(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                        ),
+                        value: banks[i],
+                        title: Text(banks[i], style: context.text.labelLarge),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          RadioGroup<String>(
-            groupValue: _selected,
-            onChanged: (v) => setState(() => _selected = v),
-            child: Column(
-              children: [
-                for (final bank in banks) ...[
-                  RadioListTile<String>(
-                    contentPadding: EdgeInsets.zero,
-                    value: bank,
-                    title: Text(bank, style: context.text.bodyLarge),
-                  ),
-                  const Divider(),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           const Notice(
             'Review the permissions before connecting. You can manage linked accounts from Profile.',
           ),

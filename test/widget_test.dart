@@ -27,7 +27,6 @@ const routes = [
   '/transaction',
   '/airtime',
   '/data',
-  '/nearby',
   '/referrals',
   '/notifications',
   '/notifications/preview',

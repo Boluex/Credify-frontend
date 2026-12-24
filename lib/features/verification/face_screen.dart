@@ -145,21 +145,23 @@ class FaceVerificationScreen extends StatelessWidget {
           else
             const StatusChip('Demo liveness check'),
           const SizedBox(height: 24),
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: failed || denied
-                  ? context.colors.errorContainer
-                  : context.tint,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Icon(
-              icon,
-              size: 32,
-              color: failed || denied
-                  ? context.colors.error
-                  : context.colors.primary,
+          Center(
+            child: Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: failed || denied
+                    ? context.colors.errorContainer
+                    : context.tint,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 36,
+                color: failed || denied
+                    ? context.colors.error
+                    : context.colors.primary,
+              ),
             ),
           ),
           const SizedBox(height: 24),

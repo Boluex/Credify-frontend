@@ -28,9 +28,9 @@ The implementation plan was: shared brand system; recreate supplied journeys and
 | 14 Card detail | Excluded entirely from runtime implementation. |
 | 15 Empty activity | Default history state; fund-wallet entry preserved. |
 | 16 Buy airtime | Recipient, Nigerian phone validation, network and sample amounts, payment review. |
-| 17 Buy data | Recipient/network selection, supplied sample plans, nearby entry and review. Prices labelled sample. |
+| 17 Buy data | Recipient/network selection, supplied sample plans and review. Prices labelled sample. |
 | 18 Receive | Empty account state and separate sample Credify ID with a genuine QR encoding a non-payment preview string. |
-| 19 Nearby | Send/request/data entry points retained; discovery unavailable rather than invented people or distances. |
+| 19 Nearby | Removed 24 Dec 2026 at the user's request. |
 | 20 Enter PIN | Masked four-digit PIN, numeric input, recovery entry and explicit unconnected authentication. |
 | 21 Fund bank transfer | Dedicated account setup state and transfer instructions; replaced card tab with linked bank. No invented account number or partner bank. |
 | 22 Offline queued | Sample-only queue/cancel state; no actual queued request or reserved funds. |
@@ -105,7 +105,7 @@ Before a real release, actual account state, approved policies, provider authori
 | `/welcome`, `/signup`, `/login`, `/phone-code` | Onboarding and authentication UI |
 | `/fund`, `/banks`, `/banks/link` | Bank-only funding and linking |
 | `/send`, `/receive`, `/payment/review`, `/pin` | Money movement and confirmation UI |
-| `/airtime`, `/data`, `/nearby`, `/referrals` | Existing service journeys |
+| `/airtime`, `/data`, `/referrals` | Existing service journeys (`/nearby` removed 24 Dec 2026 at the user's request) |
 | `/notifications`, `/notification-settings`, `/security`, `/personal`, `/help`, `/more`, `/privacy`, `/terms` | Account and support UI |
 | `/verification`, `/verification/tiers` | Account tier overview and selection |
 | `/verification/identity` | Typed BVN/NIN form options |
@@ -135,7 +135,7 @@ All application code is new because no source existed initially:
 - `lib/features/wallet/send_receive_screens.dart` — send, review, PIN, receive and QR.
 - `lib/features/profile/profile_screen.dart` — profile, appearance, security, preferences and privacy.
 - `lib/features/services/purchase_screen.dart` — airtime/data forms.
-- `lib/features/services/product_screens.dart` — nearby, referrals, notifications, support, more and sample payment states.
+- `lib/features/services/product_screens.dart` — referrals, notifications, support, more and sample payment states.
 - `lib/features/verification/verification_model.dart` — configurable policies, typed states, validators and unavailable gateway.
 - `lib/features/verification/overview_screen.dart` — verification status, progress and next steps.
 - `lib/features/verification/tier_comparison_screen.dart` — tier selection, comparison and prerequisites.

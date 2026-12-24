@@ -2,60 +2,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
-class NearbyScreen extends StatelessWidget {
-  const NearbyScreen({super.key});
-  @override
-  Widget build(BuildContext context) => Screen(
-    title: 'Nearby',
-    bottom: ActionButton(
-      'Check availability',
-      onPressed: () => unavailable(
-        context,
-        title: 'Nearby service not connected',
-        detail:
-            'No location or Bluetooth permission was requested. No nearby users were discovered.',
-      ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Heading(
-          'Connect with someone nearby.',
-          subtitle: 'Send, request or buy data for someone close to you.',
-        ),
-        const EmptyState(
-          icon: Icons.radar_rounded,
-          title: 'Nearby discovery is unavailable',
-          description:
-              'People appear here only after the service is connected and both users choose to be discoverable.',
-        ),
-        MenuRow(
-          'Send money',
-          icon: Icons.arrow_outward_rounded,
-          onTap: () => context.go('/send'),
-        ),
-        const Divider(),
-        MenuRow(
-          'Request money',
-          icon: Icons.south_west_rounded,
-          onTap: () => context.go('/receive'),
-        ),
-        const Divider(),
-        MenuRow(
-          'Buy data for someone',
-          icon: Icons.wifi_rounded,
-          onTap: () => context.go('/data'),
-        ),
-        const SizedBox(height: 24),
-        const Notice(
-          'Bluetooth discovery is planned. You can still use a Credify ID when payments are available.',
-          icon: Icons.info_outline_rounded,
-        ),
-      ],
-    ),
-  );
-}
-
 class ReferralsScreen extends StatelessWidget {
   const ReferralsScreen({super.key});
   @override
@@ -77,31 +23,53 @@ class ReferralsScreen extends StatelessWidget {
           'Good things travel.',
           subtitle: 'Invite friends to connect, fund and send with Credify.',
         ),
-        const Panel(
+        Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Your invite code',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: context.tint,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      Icons.redeem_rounded,
+                      color: context.colors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Your invite code',
+                      style: context.text.titleMedium,
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(height: 12),
-              Text('Not available yet'),
-              SizedBox(height: 16),
-              Divider(),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
+              Text('Not available yet', style: context.text.headlineSmall),
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 16),
               Text(
                 'Reward eligibility, amounts and terms will be shown here when a referral programme is active.',
+                style: context.text.bodyMedium,
               ),
             ],
           ),
         ),
         const SectionLabel('Your friends'),
-        const EmptyState(
-          icon: Icons.people_outline_rounded,
-          title: 'No invites yet',
-          description:
-              'Your invited friends and referral progress will appear here.',
+        const Panel(
+          child: EmptyState(
+            icon: Icons.people_outline_rounded,
+            title: 'No invites yet',
+            description:
+                'Your invited friends and referral progress will appear here.',
+          ),
         ),
       ],
     ),
@@ -127,33 +95,45 @@ class NotificationsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SectionLabel('Sample updates'),
-              MenuRow(
-                'Money received',
-                icon: Icons.south_west_rounded,
-                subtitle: 'Sample · Ada O. sent ₦500.00',
-                onTap: () => context.go('/activity/preview'),
-              ),
-              const Divider(),
-              MenuRow(
-                'Data delivered',
-                icon: Icons.wifi_rounded,
-                subtitle: 'Sample · 2GB delivered',
-                onTap: () => context.go('/purchase/status'),
-              ),
-              const Divider(),
-              MenuRow(
-                'New device signed in',
-                icon: Icons.shield_outlined,
-                subtitle: 'Sample · Samsung A54',
-                onTap: () => context.go('/security'),
+              Panel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: Column(
+                  children: [
+                    MenuRow(
+                      'Money received',
+                      icon: Icons.south_west_rounded,
+                      subtitle: 'Sample · Ada O. sent ₦500.00',
+                      onTap: () => context.go('/activity/preview'),
+                    ),
+                    const Divider(indent: 52),
+                    MenuRow(
+                      'Data delivered',
+                      icon: Icons.wifi_rounded,
+                      subtitle: 'Sample · 2GB delivered',
+                      onTap: () => context.go('/purchase/status'),
+                    ),
+                    const Divider(indent: 52),
+                    MenuRow(
+                      'New device signed in',
+                      icon: Icons.shield_outlined,
+                      subtitle: 'Sample · Samsung A54',
+                      onTap: () => context.go('/security'),
+                    ),
+                  ],
+                ),
               ),
             ],
           )
-        : const EmptyState(
-            icon: Icons.notifications_none_rounded,
-            title: 'You’re all caught up.',
-            description:
-                'Payment updates and account alerts will appear here when your account is connected.',
+        : const Panel(
+            child: EmptyState(
+              icon: Icons.notifications_none_rounded,
+              title: 'You’re all caught up.',
+              description:
+                  'Payment updates and account alerts will appear here when your account is connected.',
+            ),
           ),
   );
 }
@@ -193,75 +173,142 @@ class _HelpScreenState extends State<HelpScreen> {
     ),
   ];
   @override
-  Widget build(BuildContext context) => Screen(
-    title: 'Help centre',
-    bottom: ActionButton(
-      'Contact support',
-      onPressed: () => unavailable(
-        context,
-        title: 'Support channel not configured',
-        detail:
-            'No support request was sent. Credify’s verified support contact must be configured before release.',
-      ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Heading('How can we help?'),
-        TextField(
-          onChanged: (v) => setState(() => _query = v),
-          decoration: const InputDecoration(
-            hintText: 'Search questions',
-            prefixIcon: Icon(Icons.search_rounded),
-          ),
+  Widget build(BuildContext context) {
+    final matches = _questions
+        .where(
+          (q) => '${q.$1} ${q.$2}'.toLowerCase().contains(_query.toLowerCase()),
+        )
+        .toList();
+    return Screen(
+      title: 'Help centre',
+      bottom: ActionButton(
+        'Contact support',
+        onPressed: () => unavailable(
+          context,
+          title: 'Support channel not configured',
+          detail:
+              'No support request was sent. Credify’s verified support contact must be configured before release.',
         ),
-        const SectionLabel('Popular questions'),
-        for (final (question, answer) in _questions.where(
-          (q) => '${q.$1} ${q.$2}'.toLowerCase().contains(_query.toLowerCase()),
-        ))
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.fromLTRB(0, 0, 16, 20),
-            title: Text(question, style: context.text.labelLarge),
-            children: [Text(answer, style: context.text.bodyLarge)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Heading('How can we help?'),
+          TextField(
+            onChanged: (v) => setState(() => _query = v),
+            decoration: const InputDecoration(
+              hintText: 'Search questions',
+              prefixIcon: Icon(Icons.search_rounded),
+            ),
           ),
-        if (!_questions.any(
-          (q) => '${q.$1} ${q.$2}'.toLowerCase().contains(_query.toLowerCase()),
-        ))
-          const EmptyState(
-            icon: Icons.search_off_rounded,
-            title: 'No matching questions',
-            description: 'Try another search or contact support.',
-          ),
-      ],
-    ),
-  );
+          const SectionLabel('Popular questions'),
+          if (matches.isEmpty)
+            const Panel(
+              child: EmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'No matching questions',
+                description: 'Try another search or contact support.',
+              ),
+            )
+          else
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Theme(
+                data: context.theme.copyWith(dividerColor: Colors.transparent),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < matches.length; i++) ...[
+                      if (i > 0) const Divider(),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          0,
+                          0,
+                          12,
+                          16,
+                        ),
+                        title: Text(
+                          matches[i].$1,
+                          style: context.text.labelLarge,
+                        ),
+                        children: [
+                          Text(matches[i].$2, style: context.text.bodyMedium),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
   @override
   Widget build(BuildContext context) => Screen(
-    title: 'More',
+    title: 'More services',
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (label, icon, route) in [
-          (
-            'Account verification',
-            Icons.verified_user_outlined,
-            '/verification',
-          ),
-          ('Linked bank accounts', Icons.account_balance_outlined, '/banks'),
-          ('Nearby', Icons.radar_rounded, '/nearby'),
-          ('Referrals', Icons.redeem_outlined, '/referrals'),
-          ('Notifications', Icons.notifications_none_rounded, '/notifications'),
-          ('Security', Icons.shield_outlined, '/security'),
-          ('Help centre', Icons.help_outline_rounded, '/help'),
-        ]) ...[
-          MenuRow(label, icon: icon, onTap: () => context.go(route)),
-          const Divider(),
-        ],
+        const SectionLabel('Payments & bills'),
+        _ServiceGridPanel(
+          items: const [
+            ('Send', Icons.arrow_outward_rounded, '/send'),
+            ('Receive', Icons.south_west_rounded, '/receive'),
+            ('Airtime', Icons.phone_android_rounded, '/airtime'),
+            ('Data', Icons.wifi_rounded, '/data'),
+          ],
+        ),
+        const SectionLabel('Account & verification'),
+        _ServiceGridPanel(
+          items: const [
+            ('Verify', Icons.verified_user_outlined, '/verification'),
+            ('Banks', Icons.account_balance_outlined, '/banks'),
+            ('Security', Icons.shield_outlined, '/security'),
+            ('Refer', Icons.redeem_outlined, '/referrals'),
+          ],
+        ),
+        const SectionLabel('Support & extras'),
+        _ServiceGridPanel(
+          items: const [
+            ('Celebrate', Icons.celebration_rounded, '/celebrations'),
+            ('Alerts', Icons.notifications_none_rounded, '/notifications'),
+            ('Help', Icons.help_outline_rounded, '/help'),
+            ('Previews', Icons.dashboard_customize_outlined, '/previews'),
+          ],
+        ),
       ],
+    ),
+  );
+}
+
+class _ServiceGridPanel extends StatelessWidget {
+  const _ServiceGridPanel({required this.items});
+  final List<(String, IconData, String)> items;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+    child: LayoutBuilder(
+      builder: (context, constraints) => Wrap(
+        spacing: 8,
+        runSpacing: 18,
+        children: [
+          for (final (label, icon, route) in items)
+            SizedBox(
+              width: (constraints.maxWidth - 24) / 4,
+              child: ServiceTile(
+                label: label,
+                icon: icon,
+                onTap: () => context.go(route),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -295,49 +342,55 @@ class PaymentStatusScreen extends StatelessWidget {
         Icons.schedule_rounded,
       ),
     };
+    final isFailed = stage == PaymentPreview.failed;
+    final isPending =
+        stage == PaymentPreview.queued || stage == PaymentPreview.processing;
+    final circleBg = isFailed
+        ? context.colors.errorContainer
+        : isPending
+        ? (context.dark ? const Color(0xFF443216) : const Color(0xFFFEF3DC))
+        : context.tint;
+    final iconColor = isFailed
+        ? context.colors.error
+        : isPending
+        ? (context.dark ? const Color(0xFFFFD28A) : Brand.warning)
+        : context.colors.primary;
     return Screen(
       title: 'Payment status',
       preview: true,
       bottom: ActionButton(
-        stage == PaymentPreview.failed ? 'Use bank funding' : 'Done',
-        onPressed: () => stage == PaymentPreview.failed
-            ? context.go('/fund')
-            : Navigator.pop(context),
+        isFailed ? 'Use bank funding' : 'Done',
+        onPressed: () =>
+            isFailed ? context.go('/fund') : Navigator.pop(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 32),
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: stage == PaymentPreview.failed
-                  ? context.colors.errorContainer
-                  : context.tint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              size: 32,
-              color: stage == PaymentPreview.failed
-                  ? context.colors.error
-                  : context.colors.primary,
+          const SizedBox(height: 20),
+          Center(
+            child: Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                color: circleBg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 40, color: iconColor),
             ),
           ),
           const SizedBox(height: 24),
           Heading(title, subtitle: description),
-          if (stage == PaymentPreview.queued ||
-              stage == PaymentPreview.processing)
+          if (isPending)
             Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Column(
                 children: [
-                  MenuRow(
+                  const MenuRow(
                     'Payment authorization',
                     icon: Icons.check_circle_outline_rounded,
                     subtitle: 'Sample step',
                   ),
-                  const Divider(),
+                  const Divider(indent: 52),
                   MenuRow(
                     stage == PaymentPreview.queued
                         ? 'Waiting for network'
@@ -345,7 +398,7 @@ class PaymentStatusScreen extends StatelessWidget {
                     icon: Icons.schedule_rounded,
                     subtitle: 'Not an actual payment',
                   ),
-                  const Divider(),
+                  const Divider(indent: 52),
                   const MenuRow(
                     'Final result',
                     icon: Icons.radio_button_unchecked_rounded,
@@ -360,17 +413,19 @@ class PaymentStatusScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Reference · SAMPLE-88422'),
-                  SizedBox(height: 16),
+                  Divider(height: 24),
                   Text('Amount · ₦50.00 · sample'),
-                  SizedBox(height: 16),
+                  Divider(height: 24),
                   Text('Fee · ₦0.00 · sample'),
                 ],
               ),
             ),
-          const SizedBox(height: 24),
-          TextButton(
-            onPressed: () => context.go('/help'),
-            child: const Text('Contact support'),
+          const SizedBox(height: 20),
+          Center(
+            child: TextButton(
+              onPressed: () => context.go('/help'),
+              child: const Text('Contact support'),
+            ),
           ),
           if (stage == PaymentPreview.queued)
             ActionButton(

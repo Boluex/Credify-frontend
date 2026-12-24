@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/app_state.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/credify_api.dart';
@@ -132,55 +133,94 @@ class _SendScreenState extends State<SendScreen> {
             subtitle: 'Choose a saved Credify beneficiary.',
           ),
           if (!AppScope.of(context).isAuthenticated)
-            EmptyState(
-              icon: Icons.lock_outline_rounded,
-              title: 'Sign in to continue',
-              description:
-                  'Transfer requests are tied to your Credify account.',
-              action: ActionButton(
-                'Log in',
-                onPressed: () => context.go('/login'),
+            Panel(
+              child: EmptyState(
+                icon: Icons.lock_outline_rounded,
+                title: 'Sign in to continue',
+                description:
+                    'Transfer requests are tied to your Credify account.',
+                action: ActionButton(
+                  'Log in',
+                  onPressed: () => context.go('/login'),
+                ),
               ),
             )
           else ...[
-            _SavedBeneficiaryPicker(
-              selectedId: _beneficiaryId,
-              onChanged: (value) => setState(() => _beneficiaryId = value),
-              onRefresh: AppScope.of(context).loadBeneficiaries,
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Saved beneficiary', style: context.text.labelLarge),
+                  const SizedBox(height: 12),
+                  _SavedBeneficiaryPicker(
+                    selectedId: _beneficiaryId,
+                    onChanged: (value) =>
+                        setState(() => _beneficiaryId = value),
+                    onRefresh: AppScope.of(context).loadBeneficiaries,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Add a beneficiary by Credify user UUID'),
-              subtitle: const Text('Email and phone search are not available.'),
-              children: [
-                LabeledField(
-                  'Credify user UUID',
-                  controller: _recipientUserId,
-                  hint: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
-                  keyboardType: TextInputType.visiblePassword,
-                  validator: (value) =>
-                      value == null || !_uuidPattern.hasMatch(value.trim())
-                      ? 'Enter a valid Credify user UUID.'
-                      : null,
+            const SizedBox(height: 14),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Theme(
+                data: context.theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(
+                    'Add a beneficiary by Credify user UUID',
+                    style: context.text.labelLarge,
+                  ),
+                  subtitle: Text(
+                    'Email and phone search are not available.',
+                    style: context.text.bodySmall,
+                  ),
+                  children: [
+                    const SizedBox(height: 8),
+                    LabeledField(
+                      'Credify user UUID',
+                      controller: _recipientUserId,
+                      hint: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+                      prefixIcon: Icons.badge_outlined,
+                      keyboardType: TextInputType.visiblePassword,
+                      validator: (value) =>
+                          value == null || !_uuidPattern.hasMatch(value.trim())
+                          ? 'Enter a valid Credify user UUID.'
+                          : null,
+                    ),
+                    if (_addError != null) _InlineError(message: _addError!),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: ActionButton(
+                        'Save beneficiary',
+                        busy: _addingBeneficiary,
+                        onPressed: _addingBeneficiary ? null : _addBeneficiary,
+                      ),
+                    ),
+                  ],
                 ),
-                if (_addError != null) _InlineError(message: _addError!),
-                ActionButton(
-                  'Save beneficiary',
-                  busy: _addingBeneficiary,
-                  onPressed: _addingBeneficiary ? null : _addBeneficiary,
-                ),
-              ],
+              ),
             ),
           ],
-          LabeledField(
-            'Amount (NGN)',
-            controller: _amount,
-            hint: '0.00',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-            validator: validateAmount,
+          const SizedBox(height: 16),
+          Panel(
+            child: LabeledField(
+              'Amount (NGN)',
+              controller: _amount,
+              hint: '0.00',
+              prefixText: '₦ ',
+              textStyle: context.text.headlineMedium?.copyWith(fontSize: 28),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              formatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
+              validator: validateAmount,
+            ),
           ),
+          const SizedBox(height: 16),
           const Notice(
             'This creates a transfer request only. It does not send money. External bank transfers are not supported.',
             icon: Icons.info_outline_rounded,
@@ -230,26 +270,57 @@ class _SavedBeneficiaryPicker extends StatelessWidget {
         icon: Icons.people_outline_rounded,
       );
     }
-    return DropdownButtonFormField<String>(
-      initialValue: beneficiaries.any((item) => item.id == selectedId)
-          ? selectedId
-          : null,
-      decoration: const InputDecoration(
-        labelText: 'Saved beneficiary',
-        border: OutlineInputBorder(),
-      ),
-      items: [
-        for (final beneficiary in beneficiaries)
-          DropdownMenuItem(
-            value: beneficiary.id,
-            child: Text(
-              'Credify user ${beneficiary.recipientUserId.substring(0, 8)}…',
-            ),
+    return Column(
+      children: [
+        for (var i = 0; i < beneficiaries.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Builder(
+            builder: (context) {
+              final beneficiary = beneficiaries[i];
+              final selected = beneficiary.id == selectedId;
+              return InkWell(
+                onTap: () => onChanged(beneficiary.id),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? context.tint
+                        : context.theme.inputDecorationTheme.fillColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: selected
+                        ? Border.all(color: context.colors.primary, width: 1.5)
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      const AvatarInitials(name: 'Credify User', size: 36),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Credify user ${beneficiary.recipientUserId.substring(0, 8)}…',
+                          style: context.text.labelLarge,
+                        ),
+                      ),
+                      Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: selected
+                            ? context.colors.primary
+                            : context.colors.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
+        ],
       ],
-      onChanged: onChanged,
-      validator: (value) =>
-          value == null ? 'Select a saved beneficiary.' : null,
     );
   }
 }
@@ -346,21 +417,48 @@ class _ReviewPaymentScreenState extends State<ReviewPaymentScreen> {
                 ? 'Creating a request does not send money.'
                 : 'The request is recorded. No money has been sent.',
           ),
-          Text('₦${widget.draft.amount}', style: context.text.headlineLarge),
-          const SizedBox(height: 24),
+          Panel(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+            child: Center(
+              child: Column(
+                children: [
+                  Text('Transfer amount', style: context.text.bodyMedium),
+                  const SizedBox(height: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatMoney('NGN', widget.draft.amount),
+                      style: context.text.headlineLarge,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Credify transfer', style: context.text.titleMedium),
                 const SizedBox(height: 12),
-                Text('Recipient UUID: ${widget.draft.recipientUserId}'),
+                const Divider(),
                 const SizedBox(height: 12),
+                Text('Recipient UUID', style: context.text.bodyMedium),
+                const SizedBox(height: 4),
+                Text(
+                  widget.draft.recipientUserId,
+                  style: context.text.labelLarge,
+                ),
                 if (_created != null) ...[
+                  const SizedBox(height: 12),
                   const Divider(),
-                  Text('Request ID: ${_created!.id}'),
-                  const SizedBox(height: 8),
-                  Text('Status: ${_created!.state}'),
+                  const SizedBox(height: 12),
+                  Text('Request ID', style: context.text.bodyMedium),
+                  const SizedBox(height: 4),
+                  Text(_created!.id, style: context.text.labelLarge),
+                  const SizedBox(height: 12),
+                  StatusChip(_created!.state.replaceAll('_', ' ')),
                 ],
               ],
             ),
@@ -452,21 +550,25 @@ class _PinScreenState extends State<PinScreen> {
             widget.draft == null ? 'Protect every payment.' : 'Payment preview',
             subtitle: widget.draft == null
                 ? 'Your transaction PIN confirms payments from your wallet.'
-                : '₦${widget.draft!.amount} · Credify user ${widget.draft!.recipientUserId}',
+                : '${formatMoney('NGN', widget.draft!.amount)} · Credify user ${widget.draft!.recipientUserId}',
           ),
-          LabeledField(
-            '4-digit transaction PIN',
-            controller: _pin,
-            hint: 'Do not enter your real PIN',
-            obscure: true,
-            keyboardType: TextInputType.number,
-            formatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(4),
-            ],
-            validator: (v) =>
-                (v ?? '').length == 4 ? null : 'Enter a 4-digit PIN.',
+          Panel(
+            child: LabeledField(
+              '4-digit transaction PIN',
+              controller: _pin,
+              hint: 'Do not enter your real PIN',
+              prefixIcon: Icons.pin_outlined,
+              obscure: true,
+              keyboardType: TextInputType.number,
+              formatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(4),
+              ],
+              validator: (v) =>
+                  (v ?? '').length == 4 ? null : 'Enter a 4-digit PIN.',
+            ),
           ),
+          const SizedBox(height: 16),
           const Notice('Interface preview. Your PIN is not stored or sent.'),
           TextButton(
             onPressed: () => context.go('/help'),
@@ -504,13 +606,13 @@ class ReceiveScreen extends StatelessWidget {
           subtitle: 'Receive with your Credify ID or a personal QR code.',
         ),
         if (preview) ...[
-          const Panel(
+          Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Sample Credify ID'),
-                SizedBox(height: 8),
-                Text(
+                Text('Sample Credify ID', style: context.text.bodyMedium),
+                const SizedBox(height: 8),
+                const Text(
                   '@israel · sample',
                   style: TextStyle(
                     fontFamily: 'Outfit',
@@ -521,13 +623,14 @@ class ReceiveScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
           Center(
             child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: context.cardShadow,
               ),
               child: Semantics(
                 label:
@@ -561,20 +664,24 @@ class ReceiveScreen extends StatelessWidget {
               }
             },
           ),
-          TextButton(
-            onPressed: () => unavailable(
-              context,
-              title: 'Sample QR only',
-              detail: 'There is no live receive link to share.',
+          Center(
+            child: TextButton(
+              onPressed: () => unavailable(
+                context,
+                title: 'Sample QR only',
+                detail: 'There is no live receive link to share.',
+              ),
+              child: const Text('Share'),
             ),
-            child: const Text('Share'),
           ),
         ] else
-          const EmptyState(
-            icon: Icons.qr_code_2_rounded,
-            title: 'Your receive details belong here',
-            description:
-                'Create and verify your account to get your Credify ID and QR code when the service is connected.',
+          const Panel(
+            child: EmptyState(
+              icon: Icons.qr_code_2_rounded,
+              title: 'Your receive details belong here',
+              description:
+                  'Create and verify your account to get your Credify ID and QR code when the service is connected.',
+            ),
           ),
       ],
     ),

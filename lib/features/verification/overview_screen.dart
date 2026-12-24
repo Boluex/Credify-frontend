@@ -58,17 +58,24 @@ class VerificationOverview extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  Text('Current account tier', style: context.text.bodyMedium),
-                  StatusChip(
-                    preview ? 'Basic verified' : 'Setup needed',
-                    warning: !preview,
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Current account tier',
+                      style: context.text.bodyMedium,
+                    ),
+                    StatusChip(
+                      preview ? 'Basic verified' : 'Setup needed',
+                      warning: !preview,
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
               Row(
@@ -79,7 +86,7 @@ class VerificationOverview extends StatelessWidget {
                     height: 52,
                     decoration: BoxDecoration(
                       color: context.tint,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(
                       Icons.verified_user_outlined,
@@ -124,12 +131,12 @@ class VerificationOverview extends StatelessWidget {
                     child: Padding(
                       padding: EdgeInsets.only(right: i == 2 ? 0 : 8),
                       child: Container(
-                        height: 4,
+                        height: 6,
                         decoration: BoxDecoration(
                           color: preview && i == 0
                               ? context.colors.primary
                               : context.colors.outlineVariant,
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -140,34 +147,49 @@ class VerificationOverview extends StatelessWidget {
           ),
         ),
         const SectionLabel('Your next steps'),
-        _Step(
-          number: '1',
-          title: 'Basic account',
-          subtitle: preview
-              ? 'Registration and phone verified'
-              : 'Register and verify your phone number',
-          done: preview,
-          onTap: () => context.go('/signup'),
-        ),
-        _Step(
-          number: '2',
-          title: 'Verify your BVN',
-          subtitle: 'Identity details and BVN check',
-          active: preview,
-          onTap: () => preview
-              ? context.go(
-                  '/verification/identity',
-                  const IdentityFormOptions(IdentityKind.bvn, preview: true),
-                )
-              : _prerequisite(context, 'Complete your basic account first.'),
-        ),
-        _Step(
-          number: '3',
-          title: 'Complete enhanced verification',
-          subtitle: 'NIN, facial verification and liveness',
-          onTap: () => _prerequisite(
-            context,
-            'Complete BVN verification before enhanced verification.',
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: [
+              _Step(
+                number: '1',
+                title: 'Basic account',
+                subtitle: preview
+                    ? 'Registration and phone verified'
+                    : 'Register and verify your phone number',
+                done: preview,
+                onTap: () => context.go('/signup'),
+              ),
+              const Divider(indent: 56),
+              _Step(
+                number: '2',
+                title: 'Verify your BVN',
+                subtitle: 'Identity details and BVN check',
+                active: preview,
+                onTap: () => preview
+                    ? context.go(
+                        '/verification/identity',
+                        const IdentityFormOptions(
+                          IdentityKind.bvn,
+                          preview: true,
+                        ),
+                      )
+                    : _prerequisite(
+                        context,
+                        'Complete your basic account first.',
+                      ),
+              ),
+              const Divider(indent: 56),
+              _Step(
+                number: '3',
+                title: 'Complete enhanced verification',
+                subtitle: 'NIN, facial verification and liveness',
+                onTap: () => _prerequisite(
+                  context,
+                  'Complete BVN verification before enhanced verification.',
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 20),

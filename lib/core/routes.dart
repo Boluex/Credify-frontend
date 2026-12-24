@@ -81,7 +81,6 @@ Route<dynamic> buildRoute(RouteSettings settings) {
       ),
       '/airtime' => const PurchaseScreen(),
       '/data' => const PurchaseScreen(data: true),
-      '/nearby' => const NearbyScreen(),
       '/referrals' => const ReferralsScreen(),
       '/notifications' => const NotificationsScreen(),
       '/notifications/preview' => const NotificationsScreen(preview: true),

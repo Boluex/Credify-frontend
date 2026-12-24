@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
@@ -48,37 +49,34 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
           Heading(widget.data ? 'Stay connected.' : 'A little airtime. Ready.'),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: ['For me', 'For someone else']
                 .map(
                   (r) => ChoiceChip(
                     label: Text(r),
                     selected: _recipient == r,
-                    showCheckmark: false,
                     onSelected: (_) => setState(() => _recipient = r),
                   ),
                 )
                 .toList(),
           ),
-          const SizedBox(height: 20),
-          LabeledField(
-            'Phone number',
-            controller: _phone,
-            hint: '0803 000 0000',
-            keyboardType: TextInputType.phone,
-            formatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(11),
-            ],
-            validator: (v) => RegExp(r'^0[789]\d{9}$').hasMatch(v ?? '')
-                ? null
-                : 'Enter a valid 11-digit Nigerian phone number.',
-          ),
-          if (widget.data)
-            TextButton.icon(
-              onPressed: () => context.go('/nearby'),
-              icon: const Icon(Icons.radar_rounded),
-              label: const Text('Buy for someone nearby'),
+          const SizedBox(height: 18),
+          Panel(
+            child: LabeledField(
+              'Phone number',
+              controller: _phone,
+              hint: '0803 000 0000',
+              prefixIcon: Icons.phone_android_outlined,
+              keyboardType: TextInputType.phone,
+              formatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(11),
+              ],
+              validator: (v) => RegExp(r'^0[789]\d{9}$').hasMatch(v ?? '')
+                  ? null
+                  : 'Enter a valid 11-digit Nigerian phone number.',
             ),
+          ),
           const SectionLabel('Network'),
           Wrap(
             spacing: 8,
@@ -88,7 +86,6 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                   (n) => ChoiceChip(
                     label: Text(n),
                     selected: _network == n,
-                    showCheckmark: false,
                     onSelected: (_) => setState(() => _network = n),
                   ),
                 )
@@ -108,19 +105,13 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                     _plan = plan;
                     _amount = price;
                   }),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Panel(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: context.colors.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _plan == plan
-                            ? context.colors.primary
-                            : context.colors.outlineVariant,
-                        width: _plan == plan ? 2 : 1,
-                      ),
-                    ),
+                    color: _plan == plan
+                        ? context.tint
+                        : context.colors.surface,
+                    borderColor: _plan == plan ? context.colors.primary : null,
                     child: Row(
                       children: [
                         Icon(
@@ -135,28 +126,36 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                         Expanded(
                           child: Text(plan, style: context.text.labelLarge),
                         ),
-                        Text('₦$price', style: context.text.titleMedium),
+                        Text(
+                          formatMoney('NGN', '$price'),
+                          style: context.text.titleMedium?.copyWith(
+                            fontFamily: 'Outfit',
+                            fontFamilyFallback: const ['Inter'],
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 ),
               ),
           ] else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [100, 200, 500, 1000, 2000, 5000]
-                  .map(
-                    (a) => ChoiceChip(
-                      label: Text('₦$a'),
-                      selected: _amount == a,
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _amount = a),
-                    ),
-                  )
-                  .toList(),
+            Panel(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [100, 200, 500, 1000, 2000, 5000]
+                    .map(
+                      (a) => ChoiceChip(
+                        label: Text(formatMoney('NGN', '$a')),
+                        selected: _amount == a,
+                        onSelected: (_) => setState(() => _amount = a),
+                      ),
+                    )
+                    .toList(),
+              ),
             ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           const Notice(
             'Sample prices from the supplied design. Live plans, fees, delivery and refund terms must be confirmed before payment.',
             icon: Icons.info_outline_rounded,

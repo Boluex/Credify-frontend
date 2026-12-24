@@ -89,51 +89,63 @@ class _IdentityFormScreenState extends State<IdentityFormScreen> {
             subtitle:
                 'Use the details on your ${kind == IdentityKind.bvn ? 'bank' : 'national identity'} record so we can match your identity.',
           ),
-          LabeledField(
-            kind.fullName,
-            controller: _identifier,
-            hint: 'Enter your 11-digit ${kind.label}',
-            obscure: !_visible,
-            keyboardType: TextInputType.number,
-            formatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(11),
-            ],
-            validator: (value) => validateIdentifier(value, kind),
-            suffix: IconButton(
-              tooltip: _visible ? 'Hide ${kind.label}' : 'Show ${kind.label}',
-              onPressed: () => setState(() => _visible = !_visible),
-              icon: Icon(
-                _visible
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-              ),
+          Panel(
+            child: Column(
+              children: [
+                LabeledField(
+                  kind.fullName,
+                  controller: _identifier,
+                  hint: 'Enter your 11-digit ${kind.label}',
+                  prefixIcon: Icons.badge_outlined,
+                  obscure: !_visible,
+                  keyboardType: TextInputType.number,
+                  formatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(11),
+                  ],
+                  validator: (value) => validateIdentifier(value, kind),
+                  suffix: IconButton(
+                    tooltip: _visible
+                        ? 'Hide ${kind.label}'
+                        : 'Show ${kind.label}',
+                    onPressed: () => setState(() => _visible = !_visible),
+                    icon: Icon(
+                      _visible
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                  ),
+                ),
+                LabeledField(
+                  'First name',
+                  controller: _firstName,
+                  hint: 'As shown on your identity record',
+                  prefixIcon: Icons.person_outline_rounded,
+                  validator: validateLegalName,
+                ),
+                LabeledField(
+                  'Last name',
+                  controller: _lastName,
+                  hint: 'As shown on your identity record',
+                  prefixIcon: Icons.person_outline_rounded,
+                  validator: validateLegalName,
+                ),
+                LabeledField(
+                  'Date of birth',
+                  controller: _dob,
+                  hint: 'DD/MM/YYYY',
+                  keyboardType: TextInputType.datetime,
+                  formatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')),
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  validator: validateBirthDate,
+                  suffix: const Icon(Icons.calendar_today_outlined, size: 20),
+                ),
+              ],
             ),
           ),
-          LabeledField(
-            'First name',
-            controller: _firstName,
-            hint: 'As shown on your identity record',
-            validator: validateLegalName,
-          ),
-          LabeledField(
-            'Last name',
-            controller: _lastName,
-            hint: 'As shown on your identity record',
-            validator: validateLegalName,
-          ),
-          LabeledField(
-            'Date of birth',
-            controller: _dob,
-            hint: 'DD/MM/YYYY',
-            keyboardType: TextInputType.datetime,
-            formatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')),
-              LengthLimitingTextInputFormatter(10),
-            ],
-            validator: validateBirthDate,
-            suffix: const Icon(Icons.calendar_today_outlined, size: 20),
-          ),
+          const SizedBox(height: 16),
           const Notice(
             'Your ${'identity number'} stays masked. This preview does not send or save your details. Do not enter real identity information.',
             icon: Icons.shield_outlined,

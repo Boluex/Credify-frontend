@@ -98,18 +98,20 @@ class VerificationStatusScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 32),
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: failed ? context.colors.errorContainer : context.tint,
-            ),
-            child: Icon(
-              icon,
-              size: 32,
-              color: failed ? context.colors.error : context.colors.primary,
+          const SizedBox(height: 20),
+          Center(
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: failed ? context.colors.errorContainer : context.tint,
+              ),
+              child: Icon(
+                icon,
+                size: 38,
+                color: failed ? context.colors.error : context.colors.primary,
+              ),
             ),
           ),
           const SizedBox(height: 24),
