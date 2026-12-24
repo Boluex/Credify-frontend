@@ -292,15 +292,15 @@ class _ServiceGridPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
-    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
     child: LayoutBuilder(
       builder: (context, constraints) => Wrap(
-        spacing: 8,
+        spacing: 4,
         runSpacing: 18,
         children: [
           for (final (label, icon, route) in items)
             SizedBox(
-              width: (constraints.maxWidth - 24) / 4,
+              width: (constraints.maxWidth - 12) / 4,
               child: ServiceTile(
                 label: label,
                 icon: icon,

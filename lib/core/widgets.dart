@@ -647,7 +647,7 @@ class ServiceTile extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(16),
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -661,15 +661,18 @@ class ServiceTile extends StatelessWidget {
             child: Icon(icon, size: 22, color: context.colors.primary),
           ),
           const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.bodyMedium?.copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: context.colors.onSurface,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              softWrap: false,
+              style: context.text.bodyMedium?.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: context.colors.onSurface,
+              ),
             ),
           ),
         ],
