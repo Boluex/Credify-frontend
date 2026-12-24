@@ -117,7 +117,11 @@ Flutter tests passed. The `2.0.1+3` APK was installed on `EE441L038512` (Redmi
 and reporting `versionCode=3` / `versionName=2.0.1`), ADB reverse `tcp:8000`
 was active, the local backend `/api/v1/health/ready` returned `ready`, and live
 device captures confirmed the seamless green native-to-Flutter splash and
-redesigned screens with no runtime errors in `logcat`.
+redesigned screens with no runtime errors in `logcat`. Patch 1 on `2.0.1+3`
+(`stable`, ~66 KB) was then published to keep `ServiceTile` labels single-line
+on 360dp devices (fixing `Celebrate` wrapping), and live OTA download +
+cold-restart verification on `EE441L038512` confirmed the fix applied without
+reinstalling the APK.
 
 Sources: https://docs.shorebird.dev/code-push/release/
 https://docs.shorebird.dev/code-push/patch/
