@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -9,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/credify_api.dart';
 import '../../data/models.dart';
+import '../verification/verification_model.dart';
 import 'funding_screen.dart';
 
 class PaymentDraft {
@@ -16,11 +15,15 @@ class PaymentDraft {
     required this.beneficiaryId,
     required this.recipientUserId,
     required this.amount,
+    this.recipientName,
+    this.recipientAccountNumber,
   });
 
   final String beneficiaryId;
   final String recipientUserId;
   final String amount;
+  final String? recipientName;
+  final String? recipientAccountNumber;
 }
 
 class SendScreen extends StatefulWidget {
@@ -31,12 +34,13 @@ class SendScreen extends StatefulWidget {
 
 class _SendScreenState extends State<SendScreen> {
   final _form = GlobalKey<FormState>();
-  final _recipientUserId = TextEditingController();
+  final _lookupController = TextEditingController();
   final _amount = TextEditingController();
   String? _beneficiaryId;
+  AccountLookupResult? _lookedUp;
   bool _loadedForSignedInUser = false;
-  bool _addingBeneficiary = false;
-  String? _addError;
+  bool _lookingUp = false;
+  String? _lookupError;
 
   @override
   void didChangeDependencies() {
@@ -44,7 +48,11 @@ class _SendScreenState extends State<SendScreen> {
     final state = AppScope.of(context);
     if (state.isAuthenticated && !_loadedForSignedInUser) {
       _loadedForSignedInUser = true;
-      state.loadBeneficiaries();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        state.loadBeneficiaries();
+        state.loadWallet();
+      });
     }
     if (!state.isAuthenticated) {
       _loadedForSignedInUser = false;
@@ -53,187 +61,263 @@ class _SendScreenState extends State<SendScreen> {
 
   @override
   void dispose() {
-    _recipientUserId.dispose();
+    _lookupController.dispose();
     _amount.dispose();
     super.dispose();
   }
 
-  Future<void> _addBeneficiary() async {
-    if (!_uuidPattern.hasMatch(_recipientUserId.text.trim())) {
-      setState(() => _addError = 'Enter a valid Credify user UUID.');
+  Future<void> _lookupAndSelect() async {
+    final query = _lookupController.text.trim();
+    if (query.length < 3) {
+      setState(
+        () =>
+            _lookupError = 'Enter a 10-digit account number, email, or phone.',
+      );
       return;
     }
+    FocusScope.of(context).unfocus();
     setState(() {
-      _addingBeneficiary = true;
-      _addError = null;
+      _lookingUp = true;
+      _lookupError = null;
     });
+    final state = AppScope.of(context);
     try {
-      final created = await AppScope.of(
-        context,
-      ).addBeneficiary(_recipientUserId.text.trim());
+      final match = await state.lookupAccount(query);
+      final beneficiary = await state.addBeneficiary(match.userId);
       if (!mounted) return;
-      setState(() => _beneficiaryId = created.id);
-      _recipientUserId.clear();
-      context.message('Beneficiary saved.');
+      setState(() {
+        _lookedUp = match;
+        _beneficiaryId = beneficiary.id;
+      });
+      context.message('Verified ${match.fullName} (${match.accountNumber}).');
     } on ApiException catch (error) {
-      if (mounted) setState(() => _addError = _beneficiaryError(error.code));
+      if (mounted) setState(() => _lookupError = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _addError = 'The beneficiary could not be saved.');
+        setState(
+          () => _lookupError = 'Could not look up that Credify account.',
+        );
       }
     } finally {
-      if (mounted) setState(() => _addingBeneficiary = false);
+      if (mounted) setState(() => _lookingUp = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => Screen(
-    title: 'Send money',
-    bottom: ActionButton(
-      'Review transfer request',
-      busy: AppScope.of(context).transfersLoading,
-      onPressed: () {
-        final state = AppScope.of(context);
-        if (!state.isAuthenticated) {
-          context.go('/login');
-          return;
-        }
-        if (!_form.currentState!.validate() || _beneficiaryId == null) {
-          return;
-        }
-        String? recipientUserId;
-        for (final beneficiary in state.beneficiaries) {
-          if (beneficiary.id == _beneficiaryId) {
-            recipientUserId = beneficiary.recipientUserId;
-            break;
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final wallet = state.wallet;
+    return Screen(
+      title: 'Send money',
+      bottom: ActionButton(
+        'Continue to transfer',
+        busy: state.transfersLoading,
+        onPressed: () {
+          if (!state.isAuthenticated) {
+            context.go('/login');
+            return;
           }
-        }
-        if (recipientUserId == null) {
-          setState(() => _beneficiaryId = null);
-          return;
-        }
-        FocusScope.of(context).unfocus();
-        context.go(
-          '/payment/review',
-          PaymentDraft(
-            beneficiaryId: _beneficiaryId!,
-            recipientUserId: recipientUserId,
-            amount: _amount.text.trim(),
-          ),
-        );
-      },
-    ),
-    child: Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Heading(
-            'Who are you paying?',
-            subtitle: 'Choose a saved Credify beneficiary.',
-          ),
-          if (!AppScope.of(context).isAuthenticated)
-            Panel(
-              child: EmptyState(
-                icon: Icons.lock_outline_rounded,
-                title: 'Sign in to continue',
-                description:
-                    'Transfer requests are tied to your Credify account.',
-                action: ActionButton(
-                  'Log in',
-                  onPressed: () => context.go('/login'),
+          if (!_form.currentState!.validate()) return;
+          if (_beneficiaryId == null) {
+            setState(
+              () => _lookupError =
+                  'Look up a recipient account or select a saved beneficiary.',
+            );
+            return;
+          }
+          BeneficiaryRecord? selected;
+          for (final b in state.beneficiaries) {
+            if (b.id == _beneficiaryId) {
+              selected = b;
+              break;
+            }
+          }
+          if (selected == null) {
+            setState(() => _beneficiaryId = null);
+            return;
+          }
+          final known = _lookedUp?.userId == selected.recipientUserId
+              ? _lookedUp
+              : state.knownRecipients[selected.recipientUserId];
+          final rawAmt = _amount.text.trim();
+          final canonicalAmt = rawAmt.contains('.') ? rawAmt : '$rawAmt.00';
+          FocusScope.of(context).unfocus();
+          context.go(
+            '/payment/review',
+            PaymentDraft(
+              beneficiaryId: selected.id,
+              recipientUserId: selected.recipientUserId,
+              amount: canonicalAmt,
+              recipientName: known?.fullName,
+              recipientAccountNumber: known?.accountNumber,
+            ),
+          );
+        },
+      ),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Heading(
+              'Send to a Credify account',
+              subtitle:
+                  'Look up any Credify user by their 10-digit account number, email, or phone number.',
+            ),
+            if (!state.isAuthenticated)
+              Panel(
+                child: EmptyState(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Sign in to continue',
+                  description:
+                      'Instant P2P transfers require a signed-in Credify account.',
+                  action: ActionButton(
+                    'Log in',
+                    onPressed: () => context.go('/login'),
+                  ),
+                ),
+              )
+            else ...[
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LabeledField(
+                      'Recipient account, email, or phone',
+                      controller: _lookupController,
+                      hint: 'e.g. 8100000010 or friend@example.com',
+                      prefixIcon: Icons.search_rounded,
+                    ),
+                    ActionButton(
+                      'Verify recipient',
+                      outline: true,
+                      busy: _lookingUp,
+                      onPressed: _lookingUp ? null : _lookupAndSelect,
+                    ),
+                    if (_lookupError != null) ...[
+                      const SizedBox(height: 12),
+                      _InlineError(message: _lookupError!),
+                    ],
+                    if (_lookedUp != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: context.tint,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: context.colors.primary,
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            AvatarInitials(name: _lookedUp!.fullName, size: 40),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _lookedUp!.fullName,
+                                    style: context.text.labelLarge,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Credify · ${_lookedUp!.accountNumber}',
+                                    style: context.text.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.verified_rounded,
+                              color: context.colors.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            )
-          else ...[
+              if (state.beneficiaries.isNotEmpty) ...[
+                const SectionLabel('Recent recipients'),
+                Panel(
+                  child: _SavedBeneficiaryPicker(
+                    selectedId: _beneficiaryId,
+                    onChanged: (value) => setState(() {
+                      _beneficiaryId = value;
+                      _lookupError = null;
+                    }),
+                    onRefresh: state.loadBeneficiaries,
+                  ),
+                ),
+              ],
+            ],
+            const SizedBox(height: 16),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Saved beneficiary', style: context.text.labelLarge),
-                  const SizedBox(height: 12),
-                  _SavedBeneficiaryPicker(
-                    selectedId: _beneficiaryId,
-                    onChanged: (value) =>
-                        setState(() => _beneficiaryId = value),
-                    onRefresh: AppScope.of(context).loadBeneficiaries,
+                  if (wallet != null) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Available balance',
+                          style: context.text.bodySmall,
+                        ),
+                        Text(
+                          formatMoney(wallet.currency, wallet.balance),
+                          style: context.text.labelLarge?.copyWith(
+                            color: context.colors.primary,
+                            fontFamily: 'Outfit',
+                            fontFamilyFallback: const ['Inter'],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  LabeledField(
+                    'Amount (NGN)',
+                    controller: _amount,
+                    hint: '0.00',
+                    prefixText: '₦ ',
+                    textStyle: context.text.headlineMedium?.copyWith(
+                      fontSize: 28,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    formatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
+                    validator: validateAmount,
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [500, 1000, 5000, 10000, 25000]
+                        .map(
+                          (v) => ActionChip(
+                            label: Text(formatMoney('NGN', '$v')),
+                            onPressed: () =>
+                                setState(() => _amount.text = '$v'),
+                          ),
+                        )
+                        .toList(),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Theme(
-                data: context.theme.copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text(
-                    'Add a beneficiary by Credify user UUID',
-                    style: context.text.labelLarge,
-                  ),
-                  subtitle: Text(
-                    'Email and phone search are not available.',
-                    style: context.text.bodySmall,
-                  ),
-                  children: [
-                    const SizedBox(height: 8),
-                    LabeledField(
-                      'Credify user UUID',
-                      controller: _recipientUserId,
-                      hint: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
-                      prefixIcon: Icons.badge_outlined,
-                      keyboardType: TextInputType.visiblePassword,
-                      validator: (value) =>
-                          value == null || !_uuidPattern.hasMatch(value.trim())
-                          ? 'Enter a valid Credify user UUID.'
-                          : null,
-                    ),
-                    if (_addError != null) _InlineError(message: _addError!),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: ActionButton(
-                        'Save beneficiary',
-                        busy: _addingBeneficiary,
-                        onPressed: _addingBeneficiary ? null : _addBeneficiary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
-          const SizedBox(height: 16),
-          Panel(
-            child: LabeledField(
-              'Amount (NGN)',
-              controller: _amount,
-              hint: '0.00',
-              prefixText: '₦ ',
-              textStyle: context.text.headlineMedium?.copyWith(fontSize: 28),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              formatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              validator: validateAmount,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Notice(
-            'This creates a transfer request only. It does not send money. External bank transfers are not supported.',
-            icon: Icons.info_outline_rounded,
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
-
-final _uuidPattern = RegExp(
-  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-);
 
 class _SavedBeneficiaryPicker extends StatelessWidget {
   const _SavedBeneficiaryPicker({
@@ -250,25 +334,8 @@ class _SavedBeneficiaryPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final beneficiaries = state.beneficiaries;
-    if (state.beneficiariesLoading && state.beneficiaries.isEmpty) {
+    if (state.beneficiariesLoading && beneficiaries.isEmpty) {
       return const Center(child: CircularProgressIndicator());
-    }
-    if (state.beneficiariesErrorCode != null && state.beneficiaries.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _InlineError(
-            message: _beneficiaryError(state.beneficiariesErrorCode!),
-          ),
-          TextButton(onPressed: onRefresh, child: const Text('Try again')),
-        ],
-      );
-    }
-    if (beneficiaries.isEmpty) {
-      return const Notice(
-        'No saved beneficiaries yet. Add one with their Credify user UUID. Adding beneficiaries may be unavailable until demo eligibility is configured.',
-        icon: Icons.people_outline_rounded,
-      );
     }
     return Column(
       children: [
@@ -277,6 +344,13 @@ class _SavedBeneficiaryPicker extends StatelessWidget {
           Builder(
             builder: (context) {
               final beneficiary = beneficiaries[i];
+              final known = state.knownRecipients[beneficiary.recipientUserId];
+              final title =
+                  known?.fullName ??
+                  'Credify user ${beneficiary.recipientUserId.substring(0, 8)}…';
+              final subtitle = known != null
+                  ? 'Account ${known.accountNumber}'
+                  : 'Saved Credify recipient';
               final selected = beneficiary.id == selectedId;
               return InkWell(
                 onTap: () => onChanged(beneficiary.id),
@@ -297,12 +371,15 @@ class _SavedBeneficiaryPicker extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const AvatarInitials(name: 'Credify User', size: 36),
+                      AvatarInitials(name: title, size: 36),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          'Credify user ${beneficiary.recipientUserId.substring(0, 8)}…',
-                          style: context.text.labelLarge,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: context.text.labelLarge),
+                            Text(subtitle, style: context.text.bodySmall),
+                          ],
                         ),
                       ),
                       Icon(
@@ -339,20 +416,6 @@ class _InlineError extends StatelessWidget {
   );
 }
 
-String _beneficiaryError(String code) => switch (code) {
-  'demo_limits_disabled' =>
-    'Beneficiary changes are disabled in this environment.',
-  'tier_ineligible' => 'Your account is not eligible to add a beneficiary yet.',
-  'account_not_ready' => 'A Credify account is not ready for this request.',
-  'beneficiary_unavailable' =>
-    'That Credify user is not available as a beneficiary.',
-  'invalid_recipient' => 'Enter a valid Credify user UUID.',
-  'unauthenticated' => 'Your session expired. Log in again.',
-  'network_unavailable' =>
-    'Could not reach Credify. Check your connection and retry.',
-  _ => 'The beneficiary request could not be completed.',
-};
-
 class ReviewPaymentScreen extends StatefulWidget {
   const ReviewPaymentScreen({super.key, required this.draft});
   final PaymentDraft draft;
@@ -362,30 +425,57 @@ class ReviewPaymentScreen extends StatefulWidget {
 }
 
 class _ReviewPaymentScreenState extends State<ReviewPaymentScreen> {
-  final String _idempotencyKey = _newUuidV4();
+  final String _idempotencyKey = newTransferIdempotencyKey();
+  final _form = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  bool _showPassword = false;
   bool _submitting = false;
   String? _error;
-  TransferRecord? _created;
+  TransferRecord? _completed;
 
-  Future<void> _createRequest() async {
+  @override
+  void dispose() {
+    _password.clear();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendNow() async {
+    if (!_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    final pwd = _password.text;
     setState(() {
       _submitting = true;
       _error = null;
     });
+    final state = AppScope.of(context);
     try {
-      final transfer = await AppScope.of(context).createTransferIntent(
+      final intent = await state.createTransferIntent(
         beneficiaryId: widget.draft.beneficiaryId,
         amount: widget.draft.amount,
         idempotencyKey: _idempotencyKey,
       );
-      if (mounted) setState(() => _created = transfer);
+      final executed = await state.executeTransfer(
+        workflowId: intent.id,
+        password: pwd,
+      );
+      _password.clear();
+      if (!mounted) return;
+      if (executed.state == 'SUCCEEDED') {
+        setState(() => _completed = executed);
+      } else {
+        setState(
+          () => _error =
+              'Transfer status: ${executed.state.replaceAll('_', ' ')}. Check Activity for updates.',
+        );
+      }
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = _transferError(error.code));
+      if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
         setState(
           () => _error =
-              'Could not create the request. Check your connection and retry.',
+              'Could not complete transfer. Check your connection and retry.',
         );
       }
     } finally {
@@ -396,112 +486,193 @@ class _ReviewPaymentScreenState extends State<ReviewPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    return Screen(
-      title: 'Review transfer request',
-      bottom: _created == null
-          ? ActionButton(
-              'Create transfer request',
-              busy: _submitting || state.busy,
-              onPressed: _submitting || state.busy ? null : _createRequest,
-            )
-          : ActionButton(
-              'Back to wallet',
-              onPressed: () => context.go('/home'),
+    final recipientLabel =
+        widget.draft.recipientName ??
+        'Credify user ${widget.draft.recipientUserId.substring(0, 8)}…';
+
+    if (_completed != null) {
+      return Screen(
+        title: 'Transfer receipt',
+        bottom: ActionButton(
+          'Done',
+          onPressed: () =>
+              Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const SizedBox(height: 16),
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: context.tint,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.check_rounded,
+                size: 40,
+                color: context.colors.primary,
+              ),
             ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Heading(
-            _created == null ? 'Check the request.' : 'Request recorded.',
-            subtitle: _created == null
-                ? 'Creating a request does not send money.'
-                : 'The request is recorded. No money has been sent.',
-          ),
-          Panel(
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-            child: Center(
+            const SizedBox(height: 20),
+            Text('Transfer successful', style: context.text.headlineSmall),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatMoney(_completed!.currency, _completed!.amount),
+                style: context.text.headlineLarge?.copyWith(
+                  color: context.colors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const StatusChip('Settled on Fineract'),
+            const SizedBox(height: 24),
+            Panel(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Transfer amount', style: context.text.bodyMedium),
-                  const SizedBox(height: 8),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      formatMoney('NGN', widget.draft.amount),
-                      style: context.text.headlineLarge,
+                  _RowPair('Recipient', recipientLabel),
+                  if (widget.draft.recipientAccountNumber != null) ...[
+                    const Divider(),
+                    _RowPair(
+                      'Account number',
+                      widget.draft.recipientAccountNumber!,
                     ),
+                  ],
+                  const Divider(),
+                  _RowPair(
+                    'Reference',
+                    _completed!.id.substring(0, 12).toUpperCase(),
                   ),
+                  const Divider(),
+                  const _RowPair('Fee', '₦0.00'),
+                  if (state.wallet != null) ...[
+                    const Divider(),
+                    _RowPair(
+                      'New balance',
+                      formatMoney(
+                        state.wallet!.currency,
+                        state.wallet!.balance,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Credify transfer', style: context.text.titleMedium),
-                const SizedBox(height: 12),
-                const Divider(),
-                const SizedBox(height: 12),
-                Text('Recipient UUID', style: context.text.bodyMedium),
-                const SizedBox(height: 4),
-                Text(
-                  widget.draft.recipientUserId,
-                  style: context.text.labelLarge,
-                ),
-                if (_created != null) ...[
-                  const SizedBox(height: 12),
-                  const Divider(),
-                  const SizedBox(height: 12),
-                  Text('Request ID', style: context.text.bodyMedium),
-                  const SizedBox(height: 4),
-                  Text(_created!.id, style: context.text.labelLarge),
-                  const SizedBox(height: 12),
-                  StatusChip(_created!.state.replaceAll('_', ' ')),
-                ],
-              ],
+          ],
+        ),
+      );
+    }
+
+    return Screen(
+      title: 'Confirm transfer',
+      bottom: ActionButton(
+        'Send ${formatMoney('NGN', widget.draft.amount)}',
+        busy: _submitting || state.busy,
+        onPressed: _submitting || state.busy ? null : _sendNow,
+      ),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Heading(
+              'Review and authorize.',
+              subtitle:
+                  'Enter your account password to debit your Fineract NGN wallet and credit the recipient immediately.',
             ),
-          ),
-          const SizedBox(height: 20),
-          if (_error != null) _InlineError(message: _error!),
-          const Notice(
-            'This step records a transfer intent only. It does not debit or credit an account. Do not treat it as a completed payment.',
-            icon: Icons.info_outline_rounded,
-          ),
-        ],
+            Panel(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              child: Center(
+                child: Column(
+                  children: [
+                    Text('Transfer amount', style: context.text.bodyMedium),
+                    const SizedBox(height: 8),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatMoney('NGN', widget.draft.amount),
+                        style: context.text.headlineLarge,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _RowPair('Recipient', recipientLabel),
+                  if (widget.draft.recipientAccountNumber != null) ...[
+                    const Divider(),
+                    _RowPair(
+                      'Account number',
+                      widget.draft.recipientAccountNumber!,
+                    ),
+                  ],
+                  const Divider(),
+                  const _RowPair('Transfer fee', '₦0.00'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Panel(
+              child: LabeledField(
+                'Confirm your password',
+                controller: _password,
+                hint: 'Enter your Credify login password',
+                prefixIcon: Icons.lock_outline_rounded,
+                obscure: !_showPassword,
+                validator: (v) => (v ?? '').isEmpty
+                    ? 'Enter your password to authorize.'
+                    : null,
+                suffix: IconButton(
+                  tooltip: _showPassword ? 'Hide password' : 'Show password',
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
+                  icon: Icon(
+                    _showPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Notice(_error!, icon: Icons.error_outline_rounded, error: true),
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
-String _transferError(String code) => switch (code) {
-  'demo_limits_disabled' =>
-    'Transfer requests are disabled in this environment.',
-  'tier_ineligible' =>
-    'Your account is not eligible to create this transfer request.',
-  'account_not_ready' => 'A Credify account is not ready for this request.',
-  'beneficiary_unavailable' => 'This beneficiary is no longer available.',
-  'transfer_limit_exceeded' || 'daily_limit_exceeded' =>
-    'This request exceeds the currently configured demo limit.',
-  'idempotency_conflict' =>
-    'This request key was already used with different details. Start a new request.',
-  'unauthenticated' => 'Your session expired. Log in again.',
-  'network_unavailable' =>
-    'Could not reach Credify. Retry this request safely.',
-  _ => 'The transfer request could not be created.',
-};
-
-String _newUuidV4() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes
-      .map((value) => value.toRadixString(16).padLeft(2, '0'))
-      .join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+class _RowPair extends StatelessWidget {
+  const _RowPair(this.label, this.value);
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: context.text.bodyMedium)),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: context.text.labelLarge,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class PinScreen extends StatefulWidget {
@@ -584,106 +755,205 @@ class ReceiveScreen extends StatelessWidget {
   const ReceiveScreen({super.key, this.preview = false});
   final bool preview;
   @override
-  Widget build(BuildContext context) => Screen(
-    title: 'Receive money',
-    preview: preview,
-    bottom: ActionButton(
-      preview ? 'Preview request' : 'Set up your account',
-      onPressed: () => preview
-          ? unavailable(
+  Widget build(BuildContext context) {
+    final state = preview ? null : AppScope.of(context);
+    final wallet = state?.wallet;
+    final user = state?.user;
+    final hasLiveWallet =
+        !preview &&
+        (state?.isAuthenticated ?? false) &&
+        wallet?.accountNumber != null;
+
+    return Screen(
+      title: 'Receive money',
+      preview: preview,
+      bottom: ActionButton(
+        preview
+            ? 'Preview request'
+            : hasLiveWallet
+            ? 'Copy account number'
+            : state!.isAuthenticated
+            ? 'Verify BVN to get account'
+            : 'Set up your account',
+        icon: hasLiveWallet ? Icons.copy_rounded : null,
+        onPressed: () async {
+          if (preview) {
+            await unavailable(
               context,
               title: 'Sample payment request',
               detail:
                   'No request was created. Sign in to a connected account to request money.',
-            )
-          : context.go('/signup'),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Heading(
-          'Money, straight to you.',
-          subtitle: 'Receive with your Credify ID or a personal QR code.',
-        ),
-        if (preview) ...[
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Sample Credify ID', style: context.text.bodyMedium),
-                const SizedBox(height: 8),
-                const Text(
-                  '@israel · sample',
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
+            );
+          } else if (hasLiveWallet) {
+            await Clipboard.setData(
+              ClipboardData(text: wallet!.accountNumber!),
+            );
+            if (context.mounted) {
+              context.message('Account ${wallet.accountNumber} copied.');
+            }
+          } else if (state!.isAuthenticated) {
+            context.go(
+              '/verification/identity',
+              const IdentityFormOptions(IdentityKind.bvn, preview: false),
+            );
+          } else {
+            context.go('/signup');
+          }
+        },
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Heading(
+            'Money, straight to you.',
+            subtitle:
+                'Share your 10-digit Credify account number or personal QR code.',
+          ),
+          if (preview) ...[
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Sample Credify ID', style: context.text.bodyMedium),
+                  const SizedBox(height: 8),
+                  const Text(
+                    '@israel · sample',
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: context.cardShadow,
+                ),
+                child: Semantics(
+                  label:
+                      'Sample QR code. Encodes a design preview, not a payment request.',
+                  child: QrImageView(
+                    data: 'CREDIFY-DESIGN-PREVIEW-NOT-A-PAYMENT',
+                    size: 220,
+                    backgroundColor: Colors.white,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          Center(
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: context.cardShadow,
               ),
-              child: Semantics(
-                label:
-                    'Sample QR code. Encodes a design preview, not a payment request.',
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text(
+                'Sample QR · Not a payment request',
+                style: context.text.bodyMedium,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ActionButton(
+              'Copy sample ID',
+              outline: true,
+              icon: Icons.copy_outlined,
+              onPressed: () async {
+                await Clipboard.setData(
+                  const ClipboardData(text: 'SAMPLE @israel'),
+                );
+                if (context.mounted) {
+                  context.message('Sample ID copied.');
+                }
+              },
+            ),
+            Center(
+              child: TextButton(
+                onPressed: () => unavailable(
+                  context,
+                  title: 'Sample QR only',
+                  detail: 'There is no live receive link to share.',
+                ),
+                child: const Text('Share'),
+              ),
+            ),
+          ] else if (hasLiveWallet) ...[
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Your 10-digit Credify account',
+                    style: context.text.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    wallet!.accountNumber!,
+                    style: context.text.headlineMedium?.copyWith(
+                      fontFamily: 'Outfit',
+                      fontWeight: FontWeight.w700,
+                      color: context.colors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${user!.fullName} · Credify Sandbox MFB',
+                    style: context.text.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: context.cardShadow,
+                ),
                 child: QrImageView(
-                  data: 'CREDIFY-DESIGN-PREVIEW-NOT-A-PAYMENT',
-                  size: 220,
+                  data: 'credify:account:${wallet.accountNumber}',
+                  size: 210,
                   backgroundColor: Colors.white,
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: Text(
-              'Sample QR · Not a payment request',
-              style: context.text.bodyMedium,
-            ),
-          ),
-          const SizedBox(height: 24),
-          ActionButton(
-            'Copy sample ID',
-            outline: true,
-            icon: Icons.copy_outlined,
-            onPressed: () async {
-              await Clipboard.setData(
-                const ClipboardData(text: 'SAMPLE @israel'),
-              );
-              if (context.mounted) {
-                context.message('Sample ID copied.');
-              }
-            },
-          ),
-          Center(
-            child: TextButton(
-              onPressed: () => unavailable(
-                context,
-                title: 'Sample QR only',
-                detail: 'There is no live receive link to share.',
+            const SizedBox(height: 14),
+            Center(
+              child: Text(
+                'Any Credify user can send directly to ${wallet.accountNumber}',
+                textAlign: TextAlign.center,
+                style: context.text.bodyMedium,
               ),
-              child: const Text('Share'),
             ),
-          ),
-        ] else
-          const Panel(
-            child: EmptyState(
-              icon: Icons.qr_code_2_rounded,
-              title: 'Your receive details belong here',
-              description:
-                  'Create and verify your account to get your Credify ID and QR code when the service is connected.',
+            const SizedBox(height: 20),
+            ActionButton(
+              'Copy full details',
+              outline: true,
+              icon: Icons.share_outlined,
+              onPressed: () async {
+                final text =
+                    'Credify Account\nName: ${user.fullName}\nAccount Number: ${wallet.accountNumber}\nBank: Credify Sandbox MFB';
+                await Clipboard.setData(ClipboardData(text: text));
+                if (context.mounted) {
+                  context.message('Full receive details copied.');
+                }
+              },
             ),
-          ),
-      ],
-    ),
-  );
+          ] else
+            Panel(
+              child: EmptyState(
+                icon: Icons.qr_code_2_rounded,
+                title: 'Your receive details belong here',
+                description: state!.isAuthenticated
+                    ? 'Verify your BVN to activate your 10-digit Credify account number and QR code.'
+                    : 'Create and verify your account to get your 10-digit Credify account number and QR code.',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

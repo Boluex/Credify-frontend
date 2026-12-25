@@ -4,9 +4,9 @@ Credify uses Shorebird for a **USB-phone test build**. `shorebird.yaml` pins
 Flutter 3.35.7 because Shorebird documents a Dart/Flutter mismatch for the
 workspace's system Flutter 3.35.3. Automatic patch checks remain enabled.
 The Android app ID is `app.credify.credify`, and the current version is
-`2.0.1+3` (Shorebird app ID `407540bd-3e42-4eaf-8fc0-7b96fc945c75`).
-Release `2.0.1+3` is published; earlier releases `2.0.0+2` and `1.0.0+1` (with
-stable patch 1) remain available for older installs. This pilot
+`2.1.0+4` (Shorebird app ID `407540bd-3e42-4eaf-8fc0-7b96fc945c75`).
+Release `2.1.0+4` is published alongside Patch 2 (`stable`) on `2.0.1+3`;
+earlier releases `2.0.0+2` and `1.0.0+1` remain available for older installs. This pilot
 uses the existing Android debug signing key. Keep it on the same development
 machine for pilot builds; set up a durable release key before broader
 distribution. Switching signing keys requires reinstalling the
@@ -122,6 +122,26 @@ redesigned screens with no runtime errors in `logcat`. Patch 1 on `2.0.1+3`
 on 360dp devices (fixing `Celebrate` wrapping), and live OTA download +
 cold-restart verification on `EE441L038512` confirmed the fix applied without
 reinstalling the APK.
+
+On 2026-12-25, the app was upgraded with a redesigned minimal animated splash
+screen (zero concentric circles) + 3-slide onboarding carousel, live BVN/NIN
+synthetic KYC approval + 10-digit Fineract wallet provisioning, sandbox wallet
+top-up, recipient lookup + live password-confirmed P2P Fineract transfer
+execution, live QR receive, unified activity receipts, Electricity DISCO bills
+(20-digit STS tokens + kWh), Education e-PINs (JAMB, WAEC, NECO, NABTEB), live
+Airtime/Data, and Event Ticketing (customizable Regular/Premium/Exclusive tiers,
+QR ticket passes, and organizer check-in). Patch 2 (`stable`) was published onto
+`2.0.1+3` for existing installs, and standalone release `2.1.0+4` (`--artifact=apk`
+with `--no-tree-shake-icons` and `API_BASE_URL=http://127.0.0.1:8000/api/v1`)
+was published for installing onto multiple USB test phones via:
+
+```sh
+adb devices
+adb -s <phone-1-serial> reverse tcp:8000 tcp:8000
+adb -s <phone-1-serial> install -r build/app/outputs/flutter-apk/app-release.apk
+adb -s <phone-2-serial> reverse tcp:8000 tcp:8000
+adb -s <phone-2-serial> install -r build/app/outputs/flutter-apk/app-release.apk
+```
 
 Sources: https://docs.shorebird.dev/code-push/release/
 https://docs.shorebird.dev/code-push/patch/

@@ -48,7 +48,7 @@ class CredifyApi {
     required String baseUrl,
     http.Client? client,
     SessionStore? sessionStore,
-    this.timeout = const Duration(seconds: 20),
+    this.timeout = const Duration(seconds: 25),
   }) : _baseUri = _normalizeBaseUri(baseUrl),
        _client = client ?? http.Client(),
        _ownsClient = client == null,
@@ -57,7 +57,7 @@ class CredifyApi {
   factory CredifyApi.fromEnvironment({
     http.Client? client,
     SessionStore? sessionStore,
-    Duration timeout = const Duration(seconds: 20),
+    Duration timeout = const Duration(seconds: 25),
   }) => CredifyApi(
     baseUrl: _apiBaseUrl,
     client: client,
@@ -73,6 +73,10 @@ class CredifyApi {
   Future<CredifySession>? _refreshInFlight;
 
   Future<CredifySession?> restoreSession() => _sessionStore.read();
+
+  Future<bool> hasSeenOnboarding() => _sessionStore.hasSeenOnboarding();
+
+  Future<void> markOnboardingSeen() => _sessionStore.markOnboardingSeen();
 
   Future<CredifySession?> get currentSession => _sessionStore.read();
 
@@ -186,9 +190,92 @@ class CredifyApi {
         .toList(growable: false);
   }
 
+  Future<KycSubmissionRecord> submitKyc({
+    required String kind,
+    required String identifier,
+    required String legalName,
+    required String dateOfBirthIso,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/kyc/submissions',
+      body: {
+        'kind': kind,
+        'identifier': identifier,
+        'legal_name': legalName,
+        'date_of_birth': dateOfBirthIso,
+        'consent': true,
+        'demo_data_only': true,
+        'consent_version': 'demo-self-declared-v1',
+      },
+    );
+    return _parse(KycSubmissionRecord.fromJson, json);
+  }
+
+  Future<List<KycSubmissionRecord>> listKycSubmissions({int limit = 20}) async {
+    _checkLimit(limit);
+    final response = await _requestProtected(
+      'GET',
+      '/kyc/submissions',
+      query: {'limit': '$limit'},
+    );
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(KycSubmissionRecord.fromJson, item);
+        })
+        .toList(growable: false);
+  }
+
   Future<WalletAccount> getWallet() async {
     final json = await _requestProtectedJson('GET', '/accounts/me');
     return _parse(WalletAccount.fromJson, json);
+  }
+
+  Future<WalletAccount> provisionWallet() async {
+    final json = await _requestProtectedJson('POST', '/accounts/me/provision');
+    return _parse(WalletAccount.fromJson, json);
+  }
+
+  Future<DemoFundReceipt> demoFundWallet({
+    required String amount,
+    required String idempotencyKey,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/accounts/me/demo-fund',
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: {'amount': amount, 'currency': 'NGN'},
+    );
+    return _parse(DemoFundReceipt.fromJson, json);
+  }
+
+  Future<AccountLookupResult> lookupAccount(String query) async {
+    final json = await _requestProtectedJson(
+      'GET',
+      '/accounts/lookup',
+      query: {'query': query},
+    );
+    return _parse(AccountLookupResult.fromJson, json);
+  }
+
+  Future<List<ActivityRecord>> listActivity({int limit = 50}) async {
+    _checkLimit(limit);
+    final json = await _requestProtectedJson(
+      'GET',
+      '/activity',
+      query: {'limit': '$limit'},
+    );
+    final raw = json['items'];
+    if (raw is! List) throw _invalidResponse();
+    return raw
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(ActivityRecord.fromJson, item);
+        })
+        .toList(growable: false);
   }
 
   Future<List<BeneficiaryRecord>> listBeneficiaries({int limit = 50}) async {
@@ -239,6 +326,18 @@ class CredifyApi {
     return _parse(TransferRecord.fromJson, json);
   }
 
+  Future<TransferRecord> executeTransfer({
+    required String workflowId,
+    required String password,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/transfers/$workflowId/execute',
+      body: {'password': password},
+    );
+    return _parse(TransferRecord.fromJson, json);
+  }
+
   Future<TransferHistoryPage> listTransfers({
     int limit = 50,
     String? cursor,
@@ -253,6 +352,183 @@ class CredifyApi {
   Future<TransferRecord> getTransfer(String workflowId) async {
     final json = await _requestProtectedJson('GET', '/transfers/$workflowId');
     return _parse(TransferRecord.fromJson, json);
+  }
+
+  Future<BillCatalog> getBillCatalog() async {
+    final json = await _requestJson('GET', '/bills/catalog');
+    return _parse(BillCatalog.fromJson, json);
+  }
+
+  Future<BillVerifyResult> verifyBill({
+    required String category,
+    required String providerCode,
+    required String productCode,
+    required String recipientRef,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/bills/verify',
+      body: {
+        'category': category,
+        'provider_code': providerCode,
+        'product_code': productCode,
+        'recipient_ref': recipientRef,
+      },
+    );
+    return _parse(BillVerifyResult.fromJson, json);
+  }
+
+  Future<BillPaymentReceipt> payBill({
+    required String category,
+    required String providerCode,
+    required String productCode,
+    required String recipientRef,
+    required String idempotencyKey,
+    String? recipientName,
+    String? amount,
+    int quantity = 1,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/bills/pay',
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: {
+        'category': category,
+        'provider_code': providerCode,
+        'product_code': productCode,
+        'recipient_ref': recipientRef,
+        if (recipientName != null && recipientName.isNotEmpty)
+          'recipient_name': recipientName,
+        if (amount != null && amount.isNotEmpty) 'amount': amount,
+        'quantity': quantity,
+      },
+    );
+    return _parse(BillPaymentReceipt.fromJson, json);
+  }
+
+  Future<List<BillPaymentReceipt>> listBillPayments({int limit = 50}) async {
+    _checkLimit(limit);
+    final response = await _requestProtected(
+      'GET',
+      '/bills/payments',
+      query: {'limit': '$limit'},
+    );
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(BillPaymentReceipt.fromJson, item);
+        })
+        .toList(growable: false);
+  }
+
+  Future<List<EventRecord>> listEvents({
+    String? query,
+    bool mine = false,
+    int limit = 50,
+  }) async {
+    _checkLimit(limit);
+    final params = <String, String>{
+      'limit': '$limit',
+      if (mine) 'mine': 'true',
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+    };
+    final response = await _requestProtected('GET', '/events', query: params);
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(EventRecord.fromJson, item);
+        })
+        .toList(growable: false);
+  }
+
+  Future<EventRecord> createEvent({
+    required String title,
+    required String description,
+    required String venue,
+    required String category,
+    required DateTime startsAt,
+    required int expectedAttendance,
+    required List<Map<String, dynamic>> tiers,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/events',
+      body: {
+        'title': title,
+        'description': description,
+        'venue': venue,
+        'category': category,
+        'starts_at': startsAt.toUtc().toIso8601String(),
+        'expected_attendance': expectedAttendance,
+        'tiers': tiers,
+      },
+    );
+    return _parse(EventRecord.fromJson, json);
+  }
+
+  Future<EventRecord> getEvent(String eventId) async {
+    final json = await _requestProtectedJson('GET', '/events/$eventId');
+    return _parse(EventRecord.fromJson, json);
+  }
+
+  Future<List<EventTicketRecord>> purchaseEventTickets({
+    required String eventId,
+    required String tierId,
+    required int quantity,
+    required String attendeeName,
+    required String idempotencyKey,
+  }) async {
+    final response = await _requestProtected(
+      'POST',
+      '/events/$eventId/purchase',
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: {
+        'tier_id': tierId,
+        'quantity': quantity,
+        'attendee_name': attendeeName,
+      },
+    );
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(EventTicketRecord.fromJson, item);
+        })
+        .toList(growable: false);
+  }
+
+  Future<List<EventTicketRecord>> listMyTickets({int limit = 50}) async {
+    _checkLimit(limit);
+    final response = await _requestProtected(
+      'GET',
+      '/events/tickets/me',
+      query: {'limit': '$limit'},
+    );
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(EventTicketRecord.fromJson, item);
+        })
+        .toList(growable: false);
+  }
+
+  Future<EventTicketRecord> checkInTicket({
+    required String eventId,
+    required String ticketCode,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/events/$eventId/check-in',
+      body: {'ticket_code': ticketCode},
+    );
+    return _parse(EventTicketRecord.fromJson, json);
   }
 
   Future<LivenessResult> createLivenessAttempt() async {
@@ -324,9 +600,6 @@ class CredifyApi {
     );
     if (first.statusCode != 401) return first;
 
-    // A parallel request may already have completed the rotation while this
-    // request was waiting for its 401. Reuse that access token rather than
-    // replaying an already-consumed refresh credential.
     final latest = await _sessionStore.read();
     if (latest == null) throw _unauthenticated();
     final refreshed = latest.accessToken == tokenUsed

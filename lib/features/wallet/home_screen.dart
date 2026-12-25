@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../profile/profile_screen.dart';
+import '../verification/verification_model.dart';
 import 'activity_screen.dart';
 
 class WalletShell extends StatefulWidget {
@@ -61,12 +63,11 @@ class _HomeScreenState extends State<HomeScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (mounted) {
             state.loadWallet();
+            state.loadActivity();
             state.loadTransferHistory();
             try {
               await state.refreshUpcomingCelebrations();
-            } catch (_) {
-              // Existing choices remain visible if the calendar is unavailable.
-            }
+            } catch (_) {}
           }
         });
       }
@@ -76,7 +77,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _onRefresh() async {
     final state = AppScope.of(context);
     if (!state.isAuthenticated) return;
-    await Future.wait([state.loadWallet(), state.loadTransferHistory()]);
+    await Future.wait([
+      state.refreshMe(),
+      state.loadWallet(),
+      state.loadActivity(),
+    ]);
   }
 
   @override
@@ -85,6 +90,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final wallet = appState.wallet;
     final user = appState.user;
     final firstName = (user?.fullName ?? '').trim().split(RegExp(r'\s+')).first;
+    final needsActivation =
+        appState.isAuthenticated &&
+        wallet == null &&
+        !appState.walletLoading &&
+        appState.walletErrorCode == 'account_not_found';
+
     final nextCelebration = appState.upcomingCelebrations.firstOrNull;
     final nextCelebrationName = switch (nextCelebration?.event) {
       'mothers_day' => 'Mother’s Day',
@@ -106,24 +117,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final amountText = !appState.isAuthenticated
         ? 'Sign in to view'
-        : appState.walletLoading
+        : appState.walletLoading && wallet == null
         ? 'Loading…'
         : wallet != null
         ? _balanceVisible
               ? formatMoney(wallet.currency, wallet.balance)
               : '••••••'
+        : needsActivation
+        ? 'Activate wallet'
         : '—';
 
     final statusText = !appState.isAuthenticated
         ? 'Sign in to view your wallet.'
         : wallet != null
         ? wallet.isActive
-              ? 'Wallet account active'
+              ? 'Credify NGN Wallet · Active'
               : 'Wallet account inactive'
         : appState.walletLoading
         ? 'Checking wallet account…'
-        : appState.walletErrorCode == 'account_not_found'
-        ? 'Wallet setup is pending.'
+        : needsActivation
+        ? 'Verify your BVN to generate your 10-digit account number.'
         : appState.walletErrorCode != null
         ? 'Wallet details are temporarily unavailable.'
         : 'No wallet details available.';
@@ -229,185 +242,217 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ],
                 ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: -54,
-                      right: -36,
-                      child: ExcludeSemantics(
-                        child: Container(
-                          width: 176,
-                          height: 176,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.06),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 28,
-                      right: -68,
-                      child: ExcludeSemantics(
-                        child: Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.06),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 20,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: double.infinity,
-                            child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 4,
-                              runSpacing: 2,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Flexible(
-                                      child: Text(
-                                        'Available balance',
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          color: Colors.white,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: -0.2,
-                                        ),
-                                      ),
+                                const Flexible(
+                                  child: Text(
+                                    'Available balance',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: -0.2,
                                     ),
-                                    IconButton(
-                                      tooltip: _balanceVisible
-                                          ? 'Hide balance'
-                                          : 'Show balance',
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(
-                                        minWidth: 32,
-                                        minHeight: 32,
-                                      ),
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () => setState(
-                                        () =>
-                                            _balanceVisible = !_balanceVisible,
-                                      ),
-                                      icon: Icon(
-                                        _balanceVisible
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                        color: Colors.white,
-                                        size: 18,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                TextButton(
-                                  onPressed: widget.onActivity,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 2,
-                                      vertical: 4,
-                                    ),
-                                    minimumSize: const Size(32, 32),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          'Transaction history',
-                                          style: TextStyle(
-                                            fontFamily: 'Inter',
-                                            color: Colors.white,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: -0.2,
-                                          ),
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: Colors.white,
-                                      ),
-                                    ],
+                                ),
+                                IconButton(
+                                  tooltip: _balanceVisible
+                                      ? 'Hide balance'
+                                      : 'Show balance',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 32,
+                                    minHeight: 32,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => setState(
+                                    () => _balanceVisible = !_balanceVisible,
+                                  ),
+                                  icon: Icon(
+                                    _balanceVisible
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    color: Colors.white,
+                                    size: 18,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              amountText,
-                              style: const TextStyle(
-                                fontFamily: 'Outfit',
-                                fontFamilyFallback: ['Inter'],
-                                fontSize: 34,
-                                height: 1.15,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.6,
-                                color: Colors.white,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                            TextButton(
+                              onPressed: widget.onActivity,
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 4,
+                                ),
+                                minimumSize: const Size(32, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Transaction history',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            statusText,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: Brand.deep,
-                                shape: const StadiumBorder(),
-                                minimumSize: const Size(48, 50),
-                              ),
-                              onPressed: () => appState.isAuthenticated
-                                  ? context.go('/fund')
-                                  : context.go('/welcome'),
-                              icon: Icon(
-                                appState.isAuthenticated
-                                    ? Icons.add_rounded
-                                    : Icons.login_rounded,
-                                size: 20,
-                              ),
-                              label: Text(
-                                appState.isAuthenticated
-                                    ? 'Add money'
-                                    : 'Sign in',
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          amountText,
+                          style: const TextStyle(
+                            fontFamily: 'Outfit',
+                            fontFamilyFallback: ['Inter'],
+                            fontSize: 34,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.6,
+                            color: Colors.white,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (wallet?.accountNumber case final acct?)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () async {
+                            await Clipboard.setData(ClipboardData(text: acct));
+                            if (context.mounted) {
+                              context.message('Account $acct copied.');
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.account_balance_wallet_outlined,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Acct $acct',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.copy_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          statusText,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.88),
+                            fontSize: 14,
+                          ),
+                        ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: Brand.deep,
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(48, 50),
+                          ),
+                          onPressed: () {
+                            if (!appState.isAuthenticated) {
+                              context.go('/welcome');
+                            } else if (needsActivation) {
+                              context.go(
+                                '/verification/identity',
+                                const IdentityFormOptions(
+                                  IdentityKind.bvn,
+                                  preview: false,
+                                ),
+                              );
+                            } else {
+                              context.go('/fund');
+                            }
+                          },
+                          icon: Icon(
+                            !appState.isAuthenticated
+                                ? Icons.login_rounded
+                                : needsActivation
+                                ? Icons.verified_user_outlined
+                                : Icons.add_rounded,
+                            size: 20,
+                          ),
+                          label: Text(
+                            !appState.isAuthenticated
+                                ? 'Sign in'
+                                : needsActivation
+                                ? 'Verify BVN to activate'
+                                : 'Add money',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -447,9 +492,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   Expanded(
                     child: QuickAction(
-                      label: 'Linked banks',
-                      icon: Icons.account_balance_outlined,
-                      onTap: () => context.go('/banks'),
+                      label: 'Events',
+                      icon: Icons.confirmation_num_outlined,
+                      onTap: () => context.go('/events'),
                     ),
                   ),
                 ],
@@ -466,11 +511,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     for (final (label, icon, route) in [
                       ('Airtime', Icons.phone_android_rounded, '/airtime'),
                       ('Data', Icons.wifi_rounded, '/data'),
-                      ('Refer', Icons.redeem_rounded, '/referrals'),
+                      ('Electricity', Icons.bolt_rounded, '/electricity'),
+                      ('Exams', Icons.school_rounded, '/exams'),
+                      ('Events', Icons.confirmation_num_rounded, '/events'),
                       ('Verify', Icons.verified_user_rounded, '/verification'),
                       ('Celebrate', Icons.celebration_rounded, '/celebrations'),
-                      ('Help', Icons.help_outline_rounded, '/help'),
-                      ('Security', Icons.shield_outlined, '/security'),
                       ('More', Icons.grid_view_rounded, '/more'),
                     ])
                       SizedBox(
@@ -486,57 +531,62 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            InkWell(
-              onTap: () => context.go('/verification'),
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: context.tint,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: context.colors.surface,
-                        shape: BoxShape.circle,
-                        boxShadow: context.cardShadow,
+            if (!appState.isAuthenticated || wallet == null)
+              InkWell(
+                onTap: () => context.go('/verification'),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: context.tint,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: context.colors.surface,
+                          shape: BoxShape.circle,
+                          boxShadow: context.cardShadow,
+                        ),
+                        child: Icon(
+                          Icons.verified_user_outlined,
+                          color: context.colors.primary,
+                        ),
                       ),
-                      child: Icon(
-                        Icons.verified_user_outlined,
-                        color: context.colors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Start your verification',
-                            style: context.text.labelLarge?.copyWith(
-                              fontSize: 15,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              appState.isAuthenticated
+                                  ? 'Activate your 10-digit account'
+                                  : 'Start your verification',
+                              style: context.text.labelLarge?.copyWith(
+                                fontSize: 15,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Your account tier, in one place.',
-                            style: context.text.bodyMedium,
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              appState.isAuthenticated
+                                  ? 'Submit your BVN to unlock transfers, bills, and events.'
+                                  : 'Your account tier, in one place.',
+                              style: context.text.bodyMedium,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                  ],
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             if (appState.isAuthenticated) ...[
               const SizedBox(height: 14),
               InkWell(
@@ -606,76 +656,35 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _recentActivity(BuildContext context, AppState state) {
-    final history = state.transferHistory;
     if (!state.isAuthenticated) {
       return Text(
-        'Sign in to see your transfer requests.',
+        'Sign in to see your transactions.',
         style: context.text.bodyMedium,
       );
     }
-    if (state.transfersLoading && history == null) {
-      return Text('Loading transfer requests…', style: context.text.bodyMedium);
+    if (state.activityLoading && state.activity.isEmpty) {
+      return Text('Loading activity…', style: context.text.bodyMedium);
     }
-    if (state.transfersErrorCode != null && history == null) {
+    if (state.activityErrorCode != null && state.activity.isEmpty) {
       return Text(
-        'Transfer history is temporarily unavailable.',
+        'Activity is temporarily unavailable.',
         style: context.text.bodyMedium,
       );
     }
-    if (history == null || history.items.isEmpty) {
-      return Text('No transfer requests yet.', style: context.text.bodyMedium);
+    if (state.activity.isEmpty) {
+      return Text(
+        'No transactions yet. Fund your wallet or pay a bill to get started.',
+        style: context.text.bodyMedium,
+      );
     }
-    final items = history.items.take(3).toList();
+    final items = state.activity.take(5).toList();
     return Column(
       children: [
         for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const Divider(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: context.tint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.arrow_outward_rounded,
-                    size: 20,
-                    color: context.colors.primary,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Transfer request', style: context.text.labelLarge),
-                      const SizedBox(height: 4),
-                      StatusChip(
-                        items[i].state.replaceAll('_', ' '),
-                        warning:
-                            items[i].state == 'SUBMITTING' ||
-                            items[i].state == 'OUTCOME_UNKNOWN' ||
-                            items[i].state == 'CREATED',
-                        error: items[i].state == 'REJECTED',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  formatMoney(items[i].currency, items[i].amount),
-                  style: context.text.titleMedium?.copyWith(
-                    fontFamily: 'Outfit',
-                    fontFamilyFallback: const ['Inter'],
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
+          if (i > 0) const Divider(height: 12),
+          ActivityRecordRow(
+            record: items[i],
+            onTap: () => showActivityReceiptSheet(context, items[i]),
           ),
         ],
       ],

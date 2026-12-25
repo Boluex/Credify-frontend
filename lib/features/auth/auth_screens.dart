@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +17,7 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen>
     with TickerProviderStateMixin {
   late final AnimationController _intro;
-  late final AnimationController _pulse;
+  late final AnimationController _bar;
   Timer? _minimumDisplay;
   bool _readyToNavigate = false;
   bool _navigating = false;
@@ -28,13 +27,13 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     super.initState();
     _intro = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1100),
     )..forward();
-    _pulse = AnimationController(
+    _bar = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 1400),
     )..repeat();
-    _minimumDisplay = Timer(const Duration(milliseconds: 1600), () {
+    _minimumDisplay = Timer(const Duration(milliseconds: 1450), () {
       if (!mounted) return;
       setState(() => _readyToNavigate = true);
     });
@@ -44,7 +43,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   void dispose() {
     _minimumDisplay?.cancel();
     _intro.dispose();
-    _pulse.dispose();
+    _bar.dispose();
     super.dispose();
   }
 
@@ -53,13 +52,14 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     _navigating = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(
-        !state.isAuthenticated
-            ? '/login'
-            : state.celebrations?.onboardingCompleted == false
-            ? '/celebrations/welcome'
-            : '/home',
-      );
+      final target = state.isAuthenticated
+          ? state.celebrations?.onboardingCompleted == false
+                ? '/celebrations/welcome'
+                : '/home'
+          : state.onboardingSeen
+          ? '/login'
+          : '/onboarding';
+      Navigator.of(context).pushReplacementNamed(target);
     });
   }
 
@@ -67,116 +67,122 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   Widget build(BuildContext context) {
     _navigateWhenReady(AppScope.of(context));
     final motionDisabled = MediaQuery.disableAnimationsOf(context);
-    final glowScale = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _intro,
-        curve: const Interval(0.0, 0.6, curve: Curves.easeOutCubic),
-      ),
-    );
     final logoOpacity = CurvedAnimation(
       parent: _intro,
-      curve: const Interval(0.15, 0.55, curve: Curves.easeOut),
+      curve: const Interval(0.05, 0.55, curve: Curves.easeOut),
     );
-    final logoScale = Tween<double>(begin: 0.86, end: 1.0).animate(
+    final logoScale = Tween<double>(begin: 0.92, end: 1.0).animate(
       CurvedAnimation(
         parent: _intro,
-        curve: const Interval(0.15, 0.7, curve: Curves.easeOutBack),
+        curve: const Interval(0.05, 0.65, curve: Curves.easeOutCubic),
       ),
     );
     final logoSlide =
-        Tween<Offset>(begin: const Offset(0, 14), end: Offset.zero).animate(
+        Tween<Offset>(begin: const Offset(0, 10), end: Offset.zero).animate(
           CurvedAnimation(
             parent: _intro,
-            curve: const Interval(0.15, 0.7, curve: Curves.easeOutCubic),
+            curve: const Interval(0.05, 0.65, curve: Curves.easeOutCubic),
           ),
         );
-    final dotsOpacity = CurvedAnimation(
+    final taglineOpacity = CurvedAnimation(
       parent: _intro,
-      curve: const Interval(0.5, 0.9, curve: Curves.easeOut),
+      curve: const Interval(0.4, 0.85, curve: Curves.easeOut),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: Brand.deep,
-        body: SafeArea(
-          child: Semantics(
-            label: 'Credify is loading',
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                ExcludeSemantics(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_intro, _pulse]),
-                    builder: (context, _) {
-                      final glowFactor = motionDisabled ? 1.0 : glowScale.value;
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Transform.scale(
-                            scale: glowFactor,
-                            child: Container(
-                              width: 420,
-                              height: 420,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    Brand.emerald.withValues(alpha: 0.55),
-                                    Brand.emerald.withValues(alpha: 0.0),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (!motionDisabled)
-                            for (final offset in [0.0, 0.5])
-                              _PulseRing(t: (_pulse.value + offset) % 1.0),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                Center(
-                  child: motionDisabled
-                      ? const BrandLogo(width: 210, white: true)
-                      : AnimatedBuilder(
-                          animation: _intro,
-                          builder: (context, child) => Opacity(
-                            opacity: logoOpacity.value,
-                            child: Transform.translate(
-                              offset: logoSlide.value,
-                              child: Transform.scale(
-                                scale: logoScale.value,
-                                child: child,
-                              ),
-                            ),
-                          ),
-                          child: const BrandLogo(width: 210, white: true),
-                        ),
-                ),
-                Positioned(
-                  bottom: 56,
-                  left: 0,
-                  right: 0,
-                  child: ExcludeSemantics(
-                    child: Center(
-                      child: motionDisabled
-                          ? const _ThreeDotLoader(phase: 0, animate: false)
-                          : FadeTransition(
-                              opacity: dotsOpacity,
-                              child: AnimatedBuilder(
-                                animation: _pulse,
-                                builder: (context, _) => _ThreeDotLoader(
-                                  phase: _pulse.value,
-                                  animate: true,
-                                ),
-                              ),
-                            ),
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Brand.deep, Brand.deeper],
+            ),
+          ),
+          child: SafeArea(
+            child: Semantics(
+              label: 'Credify is loading',
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ExcludeSemantics(
+                      child: CustomPaint(painter: _SubtleSheenPainter()),
                     ),
                   ),
-                ),
-              ],
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          motionDisabled
+                              ? const BrandLogo(width: 210, white: true)
+                              : AnimatedBuilder(
+                                  animation: _intro,
+                                  builder: (context, child) => Opacity(
+                                    opacity: logoOpacity.value,
+                                    child: Transform.translate(
+                                      offset: logoSlide.value,
+                                      child: Transform.scale(
+                                        scale: logoScale.value,
+                                        child: child,
+                                      ),
+                                    ),
+                                  ),
+                                  child: const BrandLogo(
+                                    width: 210,
+                                    white: true,
+                                  ),
+                                ),
+                          const SizedBox(height: 16),
+                          motionDisabled
+                              ? Text(
+                                  'Move money with confidence',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white.withValues(alpha: 0.84),
+                                    letterSpacing: -0.1,
+                                  ),
+                                )
+                              : FadeTransition(
+                                  opacity: taglineOpacity,
+                                  child: Text(
+                                    'Move money with confidence',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.84,
+                                      ),
+                                      letterSpacing: -0.1,
+                                    ),
+                                  ),
+                                ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 52,
+                    left: 0,
+                    right: 0,
+                    child: ExcludeSemantics(
+                      child: Center(
+                        child: _HairlineShimmerBar(
+                          controller: _bar,
+                          animate: !motionDisabled,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -185,71 +191,481 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 }
 
-class _PulseRing extends StatelessWidget {
-  const _PulseRing({required this.t});
-  final double t;
+class _SubtleSheenPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [
+          Colors.white.withValues(alpha: 0.08),
+          Colors.white.withValues(alpha: 0.0),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.55));
+    final path = Path()
+      ..moveTo(size.width * 0.35, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * 0.36)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _HairlineShimmerBar extends StatelessWidget {
+  const _HairlineShimmerBar({required this.controller, required this.animate});
+  final AnimationController controller;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(999),
+    child: Container(
+      width: 112,
+      height: 3.5,
+      color: Colors.white.withValues(alpha: 0.22),
+      child: animate
+          ? AnimatedBuilder(
+              animation: controller,
+              builder: (context, _) {
+                final x = -48 + 160 * controller.value;
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: x,
+                      top: 0,
+                      bottom: 0,
+                      width: 48,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.white.withValues(alpha: 0.0),
+                              Colors.white.withValues(alpha: 0.92),
+                              Colors.white.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            )
+          : FractionallySizedBox(
+              widthFactor: 0.45,
+              alignment: Alignment.centerLeft,
+              child: Container(color: Colors.white.withValues(alpha: 0.8)),
+            ),
+    ),
+  );
+}
+
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final PageController _pages = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  Future<void> _finishTo(String route) async {
+    await AppScope.of(context).markOnboardingSeen();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(route);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final diameter = 150.0 + 170.0 * t;
-    final alpha = 0.22 * (1.0 - t);
-    return Container(
-      width: diameter,
-      height: diameter,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: alpha),
-          width: 1.5,
+    final slides = [
+      (
+        'Your 10-digit account, ready in seconds',
+        'Verify your BVN to activate your Credify NGN wallet, fund it anytime, and transfer to other Credify accounts instantly.',
+        _WalletPreviewCard(),
+      ),
+      (
+        'Electricity, JAMB, WAEC & daily bills',
+        'Buy prepaid electricity tokens with instant kWh delivery, purchase JAMB & WAEC e-PINs, and recharge airtime or data.',
+        _BillsPreviewCard(),
+      ),
+      (
+        'Host events & sell tiered QR tickets',
+        'Create events with Regular, Premium, and Exclusive passes. Guests pay straight to your wallet and check in with QR tickets.',
+        _EventsPreviewCard(),
+      ),
+    ];
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const BrandLogo(width: 112),
+                  TextButton(
+                    onPressed: () => _finishTo('/login'),
+                    child: const Text('Skip'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: slides.length,
+                onPageChanged: (index) => setState(() => _page = index),
+                itemBuilder: (context, index) {
+                  final (title, subtitle, card) = slides[index];
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        card,
+                        const SizedBox(height: 28),
+                        Text(
+                          title,
+                          style: context.text.headlineSmall?.copyWith(
+                            fontSize: 27,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          subtitle,
+                          style: context.text.bodyLarge?.copyWith(
+                            color: context.colors.onSurfaceVariant,
+                            height: 1.48,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < slides.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          width: _page == i ? 24 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: _page == i
+                                ? Brand.deep
+                                : context.colors.outlineVariant,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  if (_page < slides.length - 1) ...[
+                    ActionButton(
+                      'Continue',
+                      onPressed: () => _pages.nextPage(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () => _finishTo('/login'),
+                      child: const Text('Already have an account? Log in'),
+                    ),
+                  ] else ...[
+                    ActionButton(
+                      'Create account',
+                      onPressed: () => _finishTo('/signup'),
+                    ),
+                    const SizedBox(height: 10),
+                    ActionButton(
+                      'Log in',
+                      outline: true,
+                      onPressed: () => _finishTo('/login'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ThreeDotLoader extends StatelessWidget {
-  const _ThreeDotLoader({required this.phase, required this.animate});
-  final double phase;
-  final bool animate;
-
+class _WalletPreviewCard extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final offset in [0.0, 0.2, 0.4])
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          child: Builder(
-            builder: (context) {
-              if (!animate) {
-                return Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.72),
-                    shape: BoxShape.circle,
-                  ),
-                );
-              }
-              final wave =
-                  (math.sin(((phase - offset) % 1.0) * math.pi * 2) + 1) / 2;
-              final scale = 0.72 + 0.42 * wave;
-              final alpha = 0.38 + 0.62 * wave;
-              return Transform.scale(
-                scale: scale,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: alpha),
-                    shape: BoxShape.circle,
-                  ),
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(24),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Brand.deep, Brand.deeper],
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Text(
+                'Credify NGN Wallet',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
-              );
-            },
+              ),
+            ),
+            Text(
+              'Acct 8100000010',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.85),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '₦250,000.00',
+            style: TextStyle(
+              fontFamily: 'Outfit',
+              fontFamilyFallback: ['Inter'],
+              fontSize: 34,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
         ),
-    ],
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _GlassBadge(Icons.arrow_outward_rounded, 'Instant P2P'),
+            _GlassBadge(Icons.qr_code_2_rounded, 'QR Receive'),
+            _GlassBadge(Icons.verified_user_outlined, 'BVN Ready'),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _BillsPreviewCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: const EdgeInsets.all(20),
+    color: context.tint,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            _FeaturePill(Icons.bolt_rounded, 'Electricity', '20-digit token'),
+            SizedBox(width: 10),
+            _FeaturePill(Icons.school_rounded, 'JAMB & WAEC', 'Instant e-PIN'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.colors.surface,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: context.tint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.bolt_rounded, color: context.colors.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'IKEDC Prepaid · 36.5 kWh',
+                      style: context.text.labelLarge,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Token delivered instantly',
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const StatusChip('Paid'),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _EventsPreviewCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: const EdgeInsets.all(20),
+    color: context.tint,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: context.colors.surface,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const StatusChip('QR Ticket Pass'),
+                  Text(
+                    'Lagos · 500 guests',
+                    style: context.text.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Credify Live Lagos Concert',
+                style: context.text.titleLarge?.copyWith(fontSize: 18),
+              ),
+              const SizedBox(height: 12),
+              const Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  StatusChip('Regular · ₦5,000'),
+                  StatusChip('Premium · ₦12,000'),
+                  StatusChip('Exclusive · ₦25,000'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _GlassBadge extends StatelessWidget {
+  const _GlassBadge(this.icon, this.label);
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: Colors.white),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _FeaturePill extends StatelessWidget {
+  const _FeaturePill(this.icon, this.title, this.subtitle);
+  final IconData icon;
+  final String title, subtitle;
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: context.colors.primary, size: 22),
+          const SizedBox(height: 10),
+          Text(title, style: context.text.labelLarge),
+          const SizedBox(height: 2),
+          Text(subtitle, style: context.text.bodySmall),
+        ],
+      ),
+    ),
   );
 }
 

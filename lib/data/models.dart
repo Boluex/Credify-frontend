@@ -90,19 +90,491 @@ class WalletAccount {
     required this.isActive,
     required this.currency,
     required this.balance,
+    this.accountNumber,
   });
 
   final String purpose;
   final bool isActive;
   final String currency;
   final String balance;
+  final String? accountNumber;
 
   factory WalletAccount.fromJson(Map<String, dynamic> json) => WalletAccount(
     purpose: _requiredString(json, 'purpose'),
     isActive: _requiredBool(json, 'is_active'),
     currency: _requiredString(json, 'currency'),
     balance: _requiredString(json, 'balance'),
+    accountNumber: _nullableString(json, 'account_number'),
   );
+}
+
+class KycSubmissionRecord {
+  const KycSubmissionRecord({
+    required this.id,
+    required this.kind,
+    required this.status,
+    required this.revision,
+    required this.maskedIdentifier,
+    required this.reasonCode,
+    required this.createdAt,
+    required this.expiresAt,
+  });
+
+  final String id;
+  final String kind;
+  final String status;
+  final int revision;
+  final String? maskedIdentifier;
+  final String? reasonCode;
+  final DateTime createdAt;
+  final DateTime expiresAt;
+
+  bool get isApproved => status == 'APPROVED_BY_ADMIN_FOR_DEMO';
+
+  factory KycSubmissionRecord.fromJson(Map<String, dynamic> json) =>
+      KycSubmissionRecord(
+        id: _requiredString(json, 'id'),
+        kind: _requiredString(json, 'kind'),
+        status: _requiredString(json, 'status'),
+        revision: _requiredInt(json, 'revision'),
+        maskedIdentifier: _nullableString(json, 'masked_identifier'),
+        reasonCode: _nullableString(json, 'reason_code'),
+        createdAt: _requiredDateTime(json, 'created_at'),
+        expiresAt: _requiredDateTime(json, 'expires_at'),
+      );
+}
+
+class DemoFundReceipt {
+  const DemoFundReceipt({
+    required this.id,
+    required this.reference,
+    required this.amount,
+    required this.currency,
+    required this.balance,
+    required this.accountNumber,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String reference;
+  final String amount;
+  final String currency;
+  final String balance;
+  final String? accountNumber;
+  final DateTime createdAt;
+
+  factory DemoFundReceipt.fromJson(Map<String, dynamic> json) =>
+      DemoFundReceipt(
+        id: _requiredString(json, 'id'),
+        reference: _requiredString(json, 'reference'),
+        amount: _requiredString(json, 'amount'),
+        currency: _requiredString(json, 'currency'),
+        balance: _requiredString(json, 'balance'),
+        accountNumber: _nullableString(json, 'account_number'),
+        createdAt: _requiredDateTime(json, 'created_at'),
+      );
+}
+
+class AccountLookupResult {
+  const AccountLookupResult({
+    required this.userId,
+    required this.fullName,
+    required this.accountNumber,
+  });
+
+  final String userId;
+  final String fullName;
+  final String accountNumber;
+
+  factory AccountLookupResult.fromJson(Map<String, dynamic> json) =>
+      AccountLookupResult(
+        userId: _requiredString(json, 'user_id'),
+        fullName: _requiredString(json, 'full_name'),
+        accountNumber: _requiredString(json, 'account_number'),
+      );
+}
+
+class ActivityRecord {
+  const ActivityRecord({
+    required this.id,
+    required this.kind,
+    required this.direction,
+    required this.title,
+    required this.subtitle,
+    required this.amount,
+    required this.currency,
+    required this.status,
+    required this.reference,
+    required this.createdAt,
+    required this.metadata,
+  });
+
+  final String id;
+  final String kind;
+  final String direction;
+  final String title;
+  final String subtitle;
+  final String amount;
+  final String currency;
+  final String status;
+  final String? reference;
+  final DateTime createdAt;
+  final Map<String, dynamic> metadata;
+
+  bool get isIncoming => direction == 'incoming';
+
+  factory ActivityRecord.fromJson(Map<String, dynamic> json) {
+    final rawMeta = json['metadata'];
+    return ActivityRecord(
+      id: _requiredString(json, 'id'),
+      kind: _requiredString(json, 'kind'),
+      direction: _requiredString(json, 'direction'),
+      title: _requiredString(json, 'title'),
+      subtitle: _requiredString(json, 'subtitle'),
+      amount: _requiredString(json, 'amount'),
+      currency: _requiredString(json, 'currency'),
+      status: _requiredString(json, 'status'),
+      reference: _nullableString(json, 'reference'),
+      createdAt: _requiredDateTime(json, 'created_at'),
+      metadata: rawMeta is Map<String, dynamic>
+          ? Map<String, dynamic>.unmodifiable(rawMeta)
+          : const {},
+    );
+  }
+}
+
+class BillProductItem {
+  const BillProductItem({
+    required this.code,
+    required this.name,
+    required this.price,
+    required this.subtitle,
+  });
+
+  final String code;
+  final String name;
+  final String? price;
+  final String subtitle;
+
+  factory BillProductItem.fromJson(Map<String, dynamic> json) =>
+      BillProductItem(
+        code: _requiredString(json, 'code'),
+        name: _requiredString(json, 'name'),
+        price: _nullableString(json, 'price'),
+        subtitle: _requiredString(json, 'subtitle'),
+      );
+}
+
+class BillProviderItem {
+  const BillProviderItem({
+    required this.code,
+    required this.name,
+    required this.category,
+    required this.products,
+  });
+
+  final String code;
+  final String name;
+  final String category;
+  final List<BillProductItem> products;
+
+  factory BillProviderItem.fromJson(Map<String, dynamic> json) {
+    final rawProducts = json['products'];
+    if (rawProducts is! List) {
+      throw const FormatException('Invalid bill products list.');
+    }
+    return BillProviderItem(
+      code: _requiredString(json, 'code'),
+      name: _requiredString(json, 'name'),
+      category: _requiredString(json, 'category'),
+      products: rawProducts
+          .map((item) {
+            if (item is! Map<String, dynamic>) {
+              throw const FormatException('Invalid bill product item.');
+            }
+            return BillProductItem.fromJson(item);
+          })
+          .toList(growable: false),
+    );
+  }
+}
+
+class BillCatalog {
+  const BillCatalog({
+    required this.electricity,
+    required this.education,
+    required this.airtime,
+    required this.data,
+  });
+
+  final List<BillProviderItem> electricity;
+  final List<BillProviderItem> education;
+  final List<BillProviderItem> airtime;
+  final List<BillProviderItem> data;
+
+  factory BillCatalog.fromJson(Map<String, dynamic> json) => BillCatalog(
+    electricity: _parseProviderList(json['electricity']),
+    education: _parseProviderList(json['education']),
+    airtime: _parseProviderList(json['airtime']),
+    data: _parseProviderList(json['data']),
+  );
+
+  static List<BillProviderItem> _parseProviderList(Object? raw) {
+    if (raw is! List) throw const FormatException('Invalid bill providers.');
+    return raw
+        .map((item) {
+          if (item is! Map<String, dynamic>) {
+            throw const FormatException('Invalid bill provider item.');
+          }
+          return BillProviderItem.fromJson(item);
+        })
+        .toList(growable: false);
+  }
+}
+
+class BillVerifyResult {
+  const BillVerifyResult({
+    required this.valid,
+    required this.customerName,
+    required this.addressOrDetail,
+    required this.providerName,
+    required this.productName,
+    required this.minAmount,
+  });
+
+  final bool valid;
+  final String customerName;
+  final String addressOrDetail;
+  final String providerName;
+  final String productName;
+  final String minAmount;
+
+  factory BillVerifyResult.fromJson(Map<String, dynamic> json) =>
+      BillVerifyResult(
+        valid: _requiredBool(json, 'valid'),
+        customerName: _requiredString(json, 'customer_name'),
+        addressOrDetail: _requiredString(json, 'address_or_detail'),
+        providerName: _requiredString(json, 'provider_name'),
+        productName: _requiredString(json, 'product_name'),
+        minAmount: _requiredString(json, 'min_amount'),
+      );
+}
+
+class BillPaymentReceipt {
+  const BillPaymentReceipt({
+    required this.id,
+    required this.category,
+    required this.providerCode,
+    required this.providerName,
+    required this.productCode,
+    required this.productName,
+    required this.recipientRef,
+    required this.recipientName,
+    required this.amount,
+    required this.currency,
+    required this.status,
+    required this.tokenOrPin,
+    required this.serialNumber,
+    required this.units,
+    required this.reference,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String category;
+  final String providerCode;
+  final String providerName;
+  final String productCode;
+  final String productName;
+  final String recipientRef;
+  final String? recipientName;
+  final String amount;
+  final String currency;
+  final String status;
+  final String? tokenOrPin;
+  final String? serialNumber;
+  final String? units;
+  final String reference;
+  final DateTime createdAt;
+
+  factory BillPaymentReceipt.fromJson(Map<String, dynamic> json) =>
+      BillPaymentReceipt(
+        id: _requiredString(json, 'id'),
+        category: _requiredString(json, 'category'),
+        providerCode: _requiredString(json, 'provider_code'),
+        providerName: _requiredString(json, 'provider_name'),
+        productCode: _requiredString(json, 'product_code'),
+        productName: _requiredString(json, 'product_name'),
+        recipientRef: _requiredString(json, 'recipient_ref'),
+        recipientName: _nullableString(json, 'recipient_name'),
+        amount: _requiredString(json, 'amount'),
+        currency: _requiredString(json, 'currency'),
+        status: _requiredString(json, 'status'),
+        tokenOrPin: _nullableString(json, 'token_or_pin'),
+        serialNumber: _nullableString(json, 'serial_number'),
+        units: _nullableString(json, 'units'),
+        reference: _requiredString(json, 'reference'),
+        createdAt: _requiredDateTime(json, 'created_at'),
+      );
+}
+
+class EventTierRecord {
+  const EventTierRecord({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.price,
+    required this.currency,
+    required this.quantityTotal,
+    required this.quantitySold,
+    required this.quantityRemaining,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String price;
+  final String currency;
+  final int quantityTotal;
+  final int quantitySold;
+  final int quantityRemaining;
+
+  factory EventTierRecord.fromJson(Map<String, dynamic> json) =>
+      EventTierRecord(
+        id: _requiredString(json, 'id'),
+        name: _requiredString(json, 'name'),
+        description: _requiredString(json, 'description'),
+        price: _requiredString(json, 'price'),
+        currency: _requiredString(json, 'currency'),
+        quantityTotal: _requiredInt(json, 'quantity_total'),
+        quantitySold: _requiredInt(json, 'quantity_sold'),
+        quantityRemaining: _requiredInt(json, 'quantity_remaining'),
+      );
+}
+
+class EventRecord {
+  const EventRecord({
+    required this.id,
+    required this.code,
+    required this.organizerUserId,
+    required this.organizerName,
+    required this.title,
+    required this.description,
+    required this.venue,
+    required this.category,
+    required this.startsAt,
+    required this.expectedAttendance,
+    required this.status,
+    required this.totalCapacity,
+    required this.totalSold,
+    required this.totalRevenue,
+    required this.isOrganizer,
+    required this.tiers,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String code;
+  final String organizerUserId;
+  final String organizerName;
+  final String title;
+  final String description;
+  final String venue;
+  final String category;
+  final DateTime startsAt;
+  final int expectedAttendance;
+  final String status;
+  final int totalCapacity;
+  final int totalSold;
+  final String? totalRevenue;
+  final bool isOrganizer;
+  final List<EventTierRecord> tiers;
+  final DateTime createdAt;
+
+  factory EventRecord.fromJson(Map<String, dynamic> json) {
+    final rawTiers = json['tiers'];
+    if (rawTiers is! List) throw const FormatException('Invalid event tiers.');
+    return EventRecord(
+      id: _requiredString(json, 'id'),
+      code: _requiredString(json, 'code'),
+      organizerUserId: _requiredString(json, 'organizer_user_id'),
+      organizerName: _requiredString(json, 'organizer_name'),
+      title: _requiredString(json, 'title'),
+      description: _requiredString(json, 'description'),
+      venue: _requiredString(json, 'venue'),
+      category: _requiredString(json, 'category'),
+      startsAt: _requiredDateTime(json, 'starts_at'),
+      expectedAttendance: _requiredInt(json, 'expected_attendance'),
+      status: _requiredString(json, 'status'),
+      totalCapacity: _requiredInt(json, 'total_capacity'),
+      totalSold: _requiredInt(json, 'total_sold'),
+      totalRevenue: _nullableString(json, 'total_revenue'),
+      isOrganizer: _optionalBool(json, 'is_organizer'),
+      tiers: rawTiers
+          .map((item) {
+            if (item is! Map<String, dynamic>) {
+              throw const FormatException('Invalid event tier.');
+            }
+            return EventTierRecord.fromJson(item);
+          })
+          .toList(growable: false),
+      createdAt: _requiredDateTime(json, 'created_at'),
+    );
+  }
+}
+
+class EventTicketRecord {
+  const EventTicketRecord({
+    required this.id,
+    required this.eventId,
+    required this.eventTitle,
+    required this.eventVenue,
+    required this.eventStartsAt,
+    required this.tierId,
+    required this.tierName,
+    required this.attendeeName,
+    required this.ticketCode,
+    required this.amount,
+    required this.currency,
+    required this.status,
+    required this.createdAt,
+    required this.checkedInAt,
+  });
+
+  final String id;
+  final String eventId;
+  final String eventTitle;
+  final String eventVenue;
+  final DateTime eventStartsAt;
+  final String tierId;
+  final String tierName;
+  final String attendeeName;
+  final String ticketCode;
+  final String amount;
+  final String currency;
+  final String status;
+  final DateTime createdAt;
+  final DateTime? checkedInAt;
+
+  bool get isCheckedIn => status == 'CHECKED_IN';
+
+  factory EventTicketRecord.fromJson(Map<String, dynamic> json) =>
+      EventTicketRecord(
+        id: _requiredString(json, 'id'),
+        eventId: _requiredString(json, 'event_id'),
+        eventTitle: _requiredString(json, 'event_title'),
+        eventVenue: _requiredString(json, 'event_venue'),
+        eventStartsAt: _requiredDateTime(json, 'event_starts_at'),
+        tierId: _requiredString(json, 'tier_id'),
+        tierName: _requiredString(json, 'tier_name'),
+        attendeeName: _requiredString(json, 'attendee_name'),
+        ticketCode: _requiredString(json, 'ticket_code'),
+        amount: _requiredString(json, 'amount'),
+        currency: _requiredString(json, 'currency'),
+        status: _requiredString(json, 'status'),
+        createdAt: _requiredDateTime(json, 'created_at'),
+        checkedInAt: _nullableDateTime(json, 'checked_in_at'),
+      );
 }
 
 class BeneficiaryRecord {

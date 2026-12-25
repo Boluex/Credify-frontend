@@ -3,13 +3,14 @@ import '../data/credify_api.dart';
 import '../data/models.dart';
 import '../data/celebrations.dart';
 
-/// UI preferences only. Never stores identity numbers, passwords, PINs or images.
+/// UI preferences and live session state. Never stores identity numbers, passwords, PINs or images.
 class AppState extends ChangeNotifier {
   AppState({required this.api});
 
   final CredifyApi api;
   ThemeMode themeMode = ThemeMode.light;
   bool notifications = true;
+  bool onboardingSeen = false;
   CredifySession? session;
   CredifyUser? user;
   CelebrationPreferences? celebrations;
@@ -21,17 +22,27 @@ class AppState extends ChangeNotifier {
   bool walletLoading = false;
   String? walletErrorCode;
 
+  List<KycSubmissionRecord> kycSubmissions = const [];
+  bool kycLoading = false;
+
   List<BeneficiaryRecord> beneficiaries = const [];
   bool beneficiariesLoading = false;
   String? beneficiariesErrorCode;
+  final Map<String, AccountLookupResult> knownRecipients = {};
 
   TransferHistoryPage? transferHistory;
   bool transfersLoading = false;
   String? transfersErrorCode;
 
+  List<ActivityRecord> activity = const [];
+  bool activityLoading = false;
+  String? activityErrorCode;
+
   bool get isAuthenticated => session != null && user != null;
+
   Future<void> restoreSession() async {
     try {
+      onboardingSeen = await api.hasSeenOnboarding();
       session = await api.restoreSession();
       user = session?.user;
       if (session != null) {
@@ -53,7 +64,6 @@ class AppState extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // A storage or network failure must not crash the design shell.
       session = null;
       user = null;
       celebrations = null;
@@ -62,6 +72,16 @@ class AppState extends ChangeNotifier {
       restoringSession = false;
       notifyListeners();
     }
+  }
+
+  Future<void> markOnboardingSeen() async {
+    onboardingSeen = true;
+    try {
+      await api.markOnboardingSeen();
+    } catch (_) {
+      // Ignore secure-storage write issues in ephemeral preview environments.
+    }
+    notifyListeners();
   }
 
   Future<CredifyUser> register({
@@ -92,20 +112,36 @@ class AppState extends ChangeNotifier {
     try {
       session = await api.login(contact: contact, password: password);
       user = session!.user;
+      onboardingSeen = true;
+      try {
+        await api.markOnboardingSeen();
+      } catch (_) {}
       celebrations = null;
       upcomingCelebrations = const [];
       try {
         celebrations = await api.getCelebrations();
         upcomingCelebrations = await api.getUpcomingCelebrations();
-      } catch (_) {
-        // The preferences screen can be opened again from settings.
-      }
+      } catch (_) {}
       wallet = null;
+      walletErrorCode = null;
       transferHistory = null;
+      activity = const [];
+      activityErrorCode = null;
       beneficiaries = const [];
+      kycSubmissions = const [];
     } finally {
       busy = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> refreshMe() async {
+    if (!isAuthenticated) return;
+    try {
+      user = await api.getMe();
+      notifyListeners();
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
     }
   }
 
@@ -124,8 +160,12 @@ class AppState extends ChangeNotifier {
       walletErrorCode = null;
       transferHistory = null;
       transfersErrorCode = null;
+      activity = const [];
+      activityErrorCode = null;
       beneficiaries = const [];
       beneficiariesErrorCode = null;
+      kycSubmissions = const [];
+      knownRecipients.clear();
       notifyListeners();
     }
   }
@@ -162,6 +202,93 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> loadKycSubmissions() async {
+    if (!isAuthenticated) return;
+    kycLoading = true;
+    notifyListeners();
+    try {
+      kycSubmissions = await api.listKycSubmissions();
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+    } catch (_) {
+      // Keep prior KYC submissions visible if refresh fails.
+    } finally {
+      kycLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<WalletAccount?> submitKycAndProvision({
+    required String kind,
+    required String identifier,
+    required String legalName,
+    required String dateOfBirthIso,
+  }) async {
+    try {
+      await api.submitKyc(
+        kind: kind,
+        identifier: identifier,
+        legalName: legalName,
+        dateOfBirthIso: dateOfBirthIso,
+      );
+      await refreshMe();
+      await loadKycSubmissions();
+      try {
+        wallet = await api.provisionWallet();
+        walletErrorCode = null;
+        notifyListeners();
+        return wallet;
+      } on ApiException catch (error) {
+        if (error.code == 'sandbox_disabled') return wallet;
+        rethrow;
+      }
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+      rethrow;
+    }
+  }
+
+  Future<WalletAccount> provisionWallet() async {
+    try {
+      wallet = await api.provisionWallet();
+      walletErrorCode = null;
+      notifyListeners();
+      return wallet!;
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+      rethrow;
+    }
+  }
+
+  Future<DemoFundReceipt> demoFundWallet({
+    required String amount,
+    required String idempotencyKey,
+  }) async {
+    try {
+      final receipt = await api.demoFundWallet(
+        amount: amount,
+        idempotencyKey: idempotencyKey,
+      );
+      await Future.wait([loadWallet(), loadActivity()]);
+      return receipt;
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+      rethrow;
+    }
+  }
+
+  Future<AccountLookupResult> lookupAccount(String query) async {
+    try {
+      final match = await api.lookupAccount(query);
+      knownRecipients[match.userId] = match;
+      notifyListeners();
+      return match;
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+      rethrow;
+    }
+  }
+
   Future<void> loadWallet() async {
     if (!isAuthenticated) return;
     walletLoading = true;
@@ -178,6 +305,24 @@ class AppState extends ChangeNotifier {
       walletErrorCode = 'network_unavailable';
     } finally {
       walletLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadActivity() async {
+    if (!isAuthenticated) return;
+    activityLoading = true;
+    activityErrorCode = null;
+    notifyListeners();
+    try {
+      activity = await api.listActivity();
+    } on ApiException catch (error) {
+      activityErrorCode = error.code;
+      _clearExpiredSession(error);
+    } catch (_) {
+      activityErrorCode = 'network_unavailable';
+    } finally {
+      activityLoading = false;
       notifyListeners();
     }
   }
@@ -264,13 +409,32 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<TransferRecord> executeTransfer({
+    required String workflowId,
+    required String password,
+  }) async {
+    try {
+      final result = await api.executeTransfer(
+        workflowId: workflowId,
+        password: password,
+      );
+      await Future.wait([loadWallet(), loadActivity(), loadTransferHistory()]);
+      return result;
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+      rethrow;
+    }
+  }
+
   void _clearExpiredSession(ApiException error) {
     if (error.statusCode == 401) {
       session = null;
       user = null;
       wallet = null;
       transferHistory = null;
+      activity = const [];
       beneficiaries = const [];
+      kycSubmissions = const [];
       notifyListeners();
     }
   }

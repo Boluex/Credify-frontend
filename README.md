@@ -1,16 +1,20 @@
 # Credify
 
-Flutter UI based on the supplied Credify mobile design export and official brand guide. Includes bank-only wallet funding, the existing product journeys, configurable verification tiers, BVN/NIN forms and the facial/liveness interface. The UI was redesigned on 2026-12-24 with modern fintech styling and a matching green native/Flutter splash screen, and the Nearby feature was removed.
+Flutter mobile fintech app based on the supplied Credify mobile design export and official brand guide, paired with a FastAPI + PostgreSQL + Redis + Apache Fineract backend in [backend/](backend/README.md).
 
-The starting workspace had design documents but **no existing Flutter source**. This is an implementation from those references. The Flutter client connects to the backend for account registration and login, wallet reads, internal beneficiary management, transfer-intent creation, and transfer history. A transfer intent is a request record only; it does not move money. Phone verification, external bank funding, Emergency Lock/Shield, no-receipt operations review, and the remaining payment previews are not connected.
+## What works end-to-end (Local Fintech Sandbox)
 
-A tested FastAPI backend with authentication and a Fineract adapter now lives in
-[backend/](backend/README.md).
-The initial backend scope is Credify-to-Credify transfers through Fineract;
-external banking, referral and airtime/data payment integrations remain excluded.
-See the [repository audit](docs/REPOSITORY_AUDIT.md),
-[backend status](backend/docs/STATUS.md), and
-[detailed continuation prompt for smaller models](docs/BACKEND_AGENT_PROMPT.md).
+- **Redesigned Splash & 3-Slide Onboarding:** Clean deep-emerald animated splash (no concentric circles) and a 3-slide onboarding carousel introducing Credify accounts, bills/exams, and event ticketing.
+- **BVN/NIN Synthetic KYC & 10-Digit Account Numbers:** Submitting a synthetic BVN inside **Account verification** encrypts/audits the submission, approves it in local development sandbox mode, provisions an active Apache Fineract NGN savings account, and issues a unique 10-digit Credify account number (`81XXXXXXXX`).
+- **Live Wallet Funding & P2P Transfers:** Instant sandbox top-up directly onto the Fineract savings ledger, recipient lookup by 10-digit account number/email/phone, password-confirmed P2P transfer execution settling both sender and recipient balances in Fineract, personal receive QR code, and unified Activity receipts.
+- **Bills & Utilities:**
+  - **Electricity:** 8 Nigerian DISCOs (IKEDC, EKEDC, AEDC, IBEDC, PHED, KEDCO, EEDC, BEDC), prepaid/postpaid meter verification, Fineract-debited payments, and copyable 20-digit STS meter tokens + kWh units.
+  - **Education e-PINs:** JAMB (UTME With/Without Mock, Direct Entry), WAEC (Result Checker & GCE), NECO, and NABTEB with candidate verification and copyable PIN + serial receipts.
+  - **Airtime & Data:** Live MTN, Airtel, Glo, and 9mobile VTU and data bundle purchases debited from the Fineract wallet.
+- **Event Ticketing:** Create events with venue, date, expected attendance, and customizable ticket tiers (e.g. **Regular**, **Premium**, **Exclusive**); explore/search events; purchase tickets settling directly from buyer → organizer in Fineract; view scannable QR ticket passes; and verify/check in guest tickets as an organizer.
+- **Celebrations & Liveness:** Celebration preferences/reminders and front-camera passive anti-spoofing liveness demo.
+
+> Note: Development sandbox mode (`CREDIFY_DEMO_SANDBOX_ENABLED=true`) is strictly local-development-only (`Settings` rejects it in production) and uses synthetic KYC and synthetic NGN ledger fixtures. It is not connected to real-money external payment rails or official BVN/NIN registries.
 
 ```sh
 flutter pub get

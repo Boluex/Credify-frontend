@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../features/auth/auth_screens.dart';
+import '../features/events/events_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/profile/celebration_screen.dart';
+import '../features/services/electricity_screen.dart';
+import '../features/services/exams_screen.dart';
 import '../features/services/product_screens.dart';
 import '../features/services/purchase_screen.dart';
 import '../features/verification/face_screen.dart';
@@ -57,6 +60,7 @@ Route<dynamic> buildRoute(RouteSettings settings) {
       '/celebrations' => const CelebrationScreen(),
       '/celebrations/cards' => const CelebrationGalleryScreen(),
       '/welcome' => const WelcomeScreen(),
+      '/onboarding' => const OnboardingScreen(),
       '/signup' => const AuthScreen(),
       '/login' => const AuthScreen(login: true),
       '/phone-code' => const PhoneCodeScreen(),
@@ -81,6 +85,14 @@ Route<dynamic> buildRoute(RouteSettings settings) {
       ),
       '/airtime' => const PurchaseScreen(),
       '/data' => const PurchaseScreen(data: true),
+      '/electricity' => const ElectricityScreen(),
+      '/exams' => const ExamsScreen(),
+      '/events' => const EventsScreen(),
+      '/events/create' => const CreateEventScreen(),
+      '/events/detail' =>
+        args is String
+            ? EventDetailScreen(eventId: args)
+            : const _MissingScreen(),
       '/referrals' => const ReferralsScreen(),
       '/notifications' => const NotificationsScreen(),
       '/notifications/preview' => const NotificationsScreen(preview: true),

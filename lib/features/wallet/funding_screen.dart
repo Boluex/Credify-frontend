@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/app_state.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/credify_api.dart';
+import '../../data/models.dart';
+import '../verification/verification_model.dart';
 
 class FundingScreen extends StatefulWidget {
   const FundingScreen({super.key});
@@ -11,174 +16,401 @@ class FundingScreen extends StatefulWidget {
 
 class _FundingScreenState extends State<FundingScreen> {
   bool _linked = false;
+  bool _funding = false;
+  String? _fundError;
+  DemoFundReceipt? _lastReceipt;
   final _amount = TextEditingController();
+  final _demoAmount = TextEditingController(text: '25000');
   final _form = GlobalKey<FormState>();
+  final _demoForm = GlobalKey<FormState>();
+
   @override
   void dispose() {
     _amount.dispose();
+    _demoAmount.dispose();
     super.dispose();
   }
 
+  Future<void> _submitDemoFund() async {
+    if (!_demoForm.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _funding = true;
+      _fundError = null;
+    });
+    try {
+      final raw = _demoAmount.text.trim();
+      final canonical = raw.contains('.') ? raw : '$raw.00';
+      final receipt = await AppScope.of(context).demoFundWallet(
+        amount: canonical,
+        idempotencyKey: newTransferIdempotencyKey(),
+      );
+      if (!mounted) return;
+      setState(() => _lastReceipt = receipt);
+      context.message(
+        'Funded ${formatMoney(receipt.currency, receipt.amount)}! New balance: ${formatMoney(receipt.currency, receipt.balance)}.',
+      );
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _fundError = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _fundError = 'Could not complete top-up. Check connection.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _funding = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Screen(
-    title: 'Fund wallet',
-    bottom: ActionButton(
-      _linked ? 'Link a bank account' : 'Set up your account',
-      onPressed: () => context.go(_linked ? '/banks/link' : '/verification'),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Heading(
-          'Add money your way.',
-          subtitle: 'Fund with a bank transfer or a linked bank account.',
-        ),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _MethodOption(
-                  label: 'Bank transfer',
-                  icon: Icons.account_balance_outlined,
-                  selected: !_linked,
-                  onTap: () => setState(() => _linked = false),
+  Widget build(BuildContext context) {
+    final appState = AppScope.of(context);
+    final wallet = appState.wallet;
+    final user = appState.user;
+    final hasWallet = appState.isAuthenticated && wallet?.accountNumber != null;
+
+    return Screen(
+      title: 'Fund wallet',
+      bottom: ActionButton(
+        _linked
+            ? 'Link a bank account'
+            : hasWallet
+            ? 'Top up wallet now'
+            : 'Set up your account',
+        busy: !_linked && hasWallet && _funding,
+        onPressed: _linked
+            ? () => context.go('/banks/link')
+            : hasWallet
+            ? (_funding ? null : _submitDemoFund)
+            : () => context.go(
+                appState.isAuthenticated
+                    ? '/verification/identity'
+                    : '/verification',
+                appState.isAuthenticated
+                    ? const IdentityFormOptions(
+                        IdentityKind.bvn,
+                        preview: false,
+                      )
+                    : null,
+              ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Heading(
+            'Add money your way.',
+            subtitle: 'Fund with a bank transfer or a linked bank account.',
+          ),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _MethodOption(
+                    label: 'Bank transfer',
+                    icon: Icons.account_balance_outlined,
+                    selected: !_linked,
+                    onTap: () => setState(() => _linked = false),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _MethodOption(
+                    label: 'Linked bank',
+                    icon: Icons.link_rounded,
+                    selected: _linked,
+                    onTap: () => setState(() => _linked = true),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (!_linked) ...[
+            if (hasWallet) ...[
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: context.tint,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(
+                            Icons.account_balance_outlined,
+                            color: context.colors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your Credify account',
+                                style: context.text.titleMedium,
+                              ),
+                              Text(
+                                'Credify Sandbox MFB',
+                                style: context.text.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const StatusChip('Active'),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.tint,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Account number',
+                                  style: context.text.bodySmall,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  wallet!.accountNumber!,
+                                  style: context.text.headlineSmall?.copyWith(
+                                    fontFamily: 'Outfit',
+                                    fontWeight: FontWeight.w700,
+                                    color: context.colors.primary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  user!.fullName,
+                                  style: context.text.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Copy account number',
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: wallet.accountNumber!),
+                              );
+                              if (context.mounted) {
+                                context.message('Account number copied.');
+                              }
+                            },
+                            icon: Icon(
+                              Icons.copy_rounded,
+                              color: context.colors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _MethodOption(
-                  label: 'Linked bank',
-                  icon: Icons.link_rounded,
-                  selected: _linked,
-                  onTap: () => setState(() => _linked = true),
+              const SectionLabel('Instant sandbox top-up'),
+              Panel(
+                child: Form(
+                  key: _demoForm,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Credit synthetic NGN directly into your Fineract ledger to test transfers, bills, and event tickets.',
+                        style: context.text.bodyMedium,
+                      ),
+                      const SizedBox(height: 14),
+                      LabeledField(
+                        'Top-up amount (NGN)',
+                        controller: _demoAmount,
+                        hint: '25000',
+                        prefixText: '₦ ',
+                        textStyle: context.text.headlineMedium?.copyWith(
+                          fontSize: 28,
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        formatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                        ],
+                        validator: validateAmount,
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [5000, 10000, 25000, 50000, 100000]
+                            .map(
+                              (v) => ActionChip(
+                                label: Text(formatMoney('NGN', '$v')),
+                                onPressed: () =>
+                                    setState(() => _demoAmount.text = '$v'),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                      if (_fundError != null) ...[
+                        const SizedBox(height: 12),
+                        Notice(
+                          _fundError!,
+                          icon: Icons.error_outline_rounded,
+                          error: true,
+                        ),
+                      ],
+                      if (_lastReceipt != null) ...[
+                        const SizedBox(height: 14),
+                        Notice(
+                          'Added ${formatMoney(_lastReceipt!.currency, _lastReceipt!.amount)} · Ref ${_lastReceipt!.reference} · Balance ${formatMoney(_lastReceipt!.currency, _lastReceipt!.balance)}',
+                          icon: Icons.check_circle_outline_rounded,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
+              ),
+            ] else ...[
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: context.tint,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.account_balance_outlined,
+                        color: context.colors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Your dedicated account',
+                      style: context.text.titleMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    Text('Not assigned yet', style: context.text.headlineSmall),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Complete BVN verification to generate your 10-digit Credify account number and unlock instant wallet funding.',
+                      style: context.text.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+              const SectionLabel('How bank transfer funding works'),
+              const Panel(
+                child: Column(
+                  children: [
+                    _FundingStep(
+                      '1',
+                      'Verify your BVN',
+                      'Your 10-digit Credify account number is generated immediately.',
+                    ),
+                    Divider(height: 20),
+                    _FundingStep(
+                      '2',
+                      'Transfer or demo top-up',
+                      'Send NGN from another Credify account or use sandbox top-up.',
+                    ),
+                    Divider(height: 20),
+                    _FundingStep(
+                      '3',
+                      'Instant ledger settlement',
+                      'Your Fineract balance updates immediately upon confirmation.',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Notice(
+                'Use only the account details shown in your signed-in Credify account.',
+                icon: Icons.info_outline_rounded,
               ),
             ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        if (!_linked) ...[
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: context.tint,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.account_balance_outlined,
-                    color: context.colors.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text('Your dedicated account', style: context.text.titleMedium),
-                const SizedBox(height: 6),
-                Text('Not assigned yet', style: context.text.headlineSmall),
-                const SizedBox(height: 10),
-                Text(
-                  'Complete account setup to get your bank transfer details when the funding service is available.',
-                  style: context.text.bodyMedium,
-                ),
-              ],
-            ),
-          ),
-          const SectionLabel('How bank transfer funding works'),
-          const Panel(
-            child: Column(
-              children: [
-                _FundingStep(
-                  '1',
-                  'Get your account details',
-                  'Your account name, number and partner bank will appear here.',
-                ),
-                Divider(height: 20),
-                _FundingStep(
-                  '2',
-                  'Open your bank app',
-                  'Send money to your dedicated account using a bank transfer.',
-                ),
-                Divider(height: 20),
-                _FundingStep(
-                  '3',
-                  'Wait for confirmation',
-                  'Your wallet updates only after the transfer is confirmed.',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Notice(
-            'Use only the account details shown in your signed-in Credify account. No account number has been generated in this preview.',
-            icon: Icons.info_outline_rounded,
-          ),
-        ] else ...[
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Form(
-                  key: _form,
-                  child: LabeledField(
-                    'Amount (NGN)',
-                    controller: _amount,
-                    hint: '0.00',
-                    prefixText: '₦ ',
-                    textStyle: context.text.headlineMedium?.copyWith(
-                      fontSize: 28,
+          ] else ...[
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Form(
+                    key: _form,
+                    child: LabeledField(
+                      'Amount (NGN)',
+                      controller: _amount,
+                      hint: '0.00',
+                      prefixText: '₦ ',
+                      textStyle: context.text.headlineMedium?.copyWith(
+                        fontSize: 28,
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      formatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                      validator: validateAmount,
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    formatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                    ],
-                    validator: validateAmount,
                   ),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [1000, 2000, 5000, 10000]
-                      .map(
-                        (v) => ActionChip(
-                          label: Text('₦$v'),
-                          onPressed: () => setState(() => _amount.text = '$v'),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ],
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [1000, 2000, 5000, 10000]
+                        .map(
+                          (v) => ActionChip(
+                            label: Text('₦$v'),
+                            onPressed: () =>
+                                setState(() => _amount.text = '$v'),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'No linked bank accounts',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Connect a bank account in your name to fund your wallet.',
-                ),
-              ],
+            const SizedBox(height: 16),
+            const Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No linked bank accounts',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Connect a bank account in your name to fund your wallet.',
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Notice(
-            'Any fees and authorization requirements will be shown before you confirm funding.',
-          ),
+            const SizedBox(height: 20),
+            const Notice(
+              'Any fees and authorization requirements will be shown before you confirm funding.',
+            ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _MethodOption extends StatelessWidget {

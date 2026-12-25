@@ -259,8 +259,12 @@ class MoreScreen extends StatelessWidget {
           items: const [
             ('Send', Icons.arrow_outward_rounded, '/send'),
             ('Receive', Icons.south_west_rounded, '/receive'),
+            ('Electricity', Icons.bolt_rounded, '/electricity'),
+            ('Exams', Icons.school_rounded, '/exams'),
             ('Airtime', Icons.phone_android_rounded, '/airtime'),
             ('Data', Icons.wifi_rounded, '/data'),
+            ('Events', Icons.confirmation_num_rounded, '/events'),
+            ('Fund', Icons.add_circle_outline_rounded, '/fund'),
           ],
         ),
         const SectionLabel('Account & verification'),
