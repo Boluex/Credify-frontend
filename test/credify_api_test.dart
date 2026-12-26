@@ -506,6 +506,67 @@ void main() {
         api.close();
       },
     );
+
+    test(
+      'persists custom server URL overrides, verifies health, and resets cleanly',
+      () async {
+        final store = MemorySessionStore();
+        final requested = <Uri>[];
+        final api = CredifyApi(
+          baseUrl: 'http://127.0.0.1:8000/api/v1',
+          sessionStore: store,
+          client: MockClient((request) async {
+            requested.add(request.url);
+            if (request.url.path.endsWith('/health/ready')) {
+              return http.Response('{"status":"ready"}', 200);
+            }
+            return http.Response('', 404);
+          }),
+        );
+
+        expect(api.baseUrl, 'http://127.0.0.1:8000/api/v1');
+        expect(api.isUsingCustomBaseUrl, isFalse);
+
+        final healthy = await api.checkHealth(
+          candidateBaseUrl: 'https://demo-credify.trycloudflare.com',
+        );
+        expect(healthy, isTrue);
+        expect(
+          requested.last.toString(),
+          'https://demo-credify.trycloudflare.com/api/v1/health/ready',
+        );
+
+        final saved = await api.setCustomBaseUrl(
+          'https://demo-credify.trycloudflare.com/',
+        );
+        expect(saved, 'https://demo-credify.trycloudflare.com/api/v1');
+        expect(api.isUsingCustomBaseUrl, isTrue);
+        expect(
+          await store.readApiBaseUrl(),
+          'https://demo-credify.trycloudflare.com/api/v1',
+        );
+
+        final reloaded = CredifyApi(
+          baseUrl: 'http://127.0.0.1:8000/api/v1',
+          sessionStore: store,
+          client: MockClient((_) async => http.Response('', 200)),
+        );
+        await reloaded.loadSavedBaseUrl();
+        expect(
+          reloaded.baseUrl,
+          'https://demo-credify.trycloudflare.com/api/v1',
+        );
+        expect(reloaded.isUsingCustomBaseUrl, isTrue);
+
+        await reloaded.resetBaseUrl();
+        expect(reloaded.baseUrl, 'http://127.0.0.1:8000/api/v1');
+        expect(reloaded.isUsingCustomBaseUrl, isFalse);
+        expect(await store.readApiBaseUrl(), isNull);
+
+        api.close();
+        reloaded.close();
+      },
+    );
   });
 }
 

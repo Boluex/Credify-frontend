@@ -54,6 +54,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> restoreSession() async {
     try {
+      await api.loadSavedBaseUrl();
       onboardingSeen = await api.hasSeenOnboarding();
       session = await api.restoreSession();
       user = session?.user;
@@ -93,6 +94,23 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Ignore secure-storage write issues in ephemeral preview environments.
     }
+    notifyListeners();
+  }
+
+  String get serverBaseUrl => api.baseUrl;
+  String get defaultServerBaseUrl => api.defaultBaseUrl;
+  bool get isUsingCustomServerUrl => api.isUsingCustomBaseUrl;
+
+  Future<bool> testServerConnection(String rawUrl) =>
+      api.checkHealth(candidateBaseUrl: rawUrl);
+
+  Future<void> saveServerBaseUrl(String rawUrl) async {
+    await api.setCustomBaseUrl(rawUrl);
+    notifyListeners();
+  }
+
+  Future<void> resetServerBaseUrl() async {
+    await api.resetBaseUrl();
     notifyListeners();
   }
 

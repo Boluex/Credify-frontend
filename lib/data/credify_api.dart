@@ -49,7 +49,8 @@ class CredifyApi {
     http.Client? client,
     SessionStore? sessionStore,
     this.timeout = const Duration(seconds: 25),
-  }) : _baseUri = _normalizeBaseUri(baseUrl),
+  }) : _defaultBaseUri = _normalizeBaseUri(baseUrl),
+       _baseUri = _normalizeBaseUri(baseUrl),
        _client = client ?? http.Client(),
        _ownsClient = client == null,
        _sessionStore = sessionStore ?? SecureSessionStore();
@@ -65,12 +66,67 @@ class CredifyApi {
     timeout: timeout,
   );
 
-  final Uri _baseUri;
+  final Uri _defaultBaseUri;
+  Uri _baseUri;
+  bool _usingCustomBaseUrl = false;
   final http.Client _client;
   final bool _ownsClient;
   final SessionStore _sessionStore;
   final Duration timeout;
   Future<CredifySession>? _refreshInFlight;
+
+  String get baseUrl => _baseUri.toString();
+
+  String get defaultBaseUrl => _defaultBaseUri.toString();
+
+  bool get isUsingCustomBaseUrl => _usingCustomBaseUrl;
+
+  Future<void> loadSavedBaseUrl() async {
+    try {
+      final saved = await _sessionStore.readApiBaseUrl();
+      if (saved == null || saved.trim().isEmpty) {
+        _baseUri = _defaultBaseUri;
+        _usingCustomBaseUrl = false;
+        return;
+      }
+      _baseUri = _normalizeBaseUri(saved);
+      _usingCustomBaseUrl = _baseUri.toString() != _defaultBaseUri.toString();
+    } on ArgumentError {
+      await _sessionStore.clearApiBaseUrl();
+      _baseUri = _defaultBaseUri;
+      _usingCustomBaseUrl = false;
+    }
+  }
+
+  Future<String> setCustomBaseUrl(String rawUrl) async {
+    final normalized = _normalizeBaseUri(rawUrl);
+    final value = normalized.toString();
+    await _sessionStore.writeApiBaseUrl(value);
+    _baseUri = normalized;
+    _usingCustomBaseUrl = value != _defaultBaseUri.toString();
+    return value;
+  }
+
+  Future<void> resetBaseUrl() async {
+    await _sessionStore.clearApiBaseUrl();
+    _baseUri = _defaultBaseUri;
+    _usingCustomBaseUrl = false;
+  }
+
+  Future<bool> checkHealth({String? candidateBaseUrl}) async {
+    final targetBase = candidateBaseUrl == null
+        ? _baseUri
+        : _normalizeBaseUri(candidateBaseUrl);
+    final uri = targetBase.replace(path: '${targetBase.path}/health/ready');
+    try {
+      final response = await _client
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 10));
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<CredifySession?> restoreSession() => _sessionStore.read();
 

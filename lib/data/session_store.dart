@@ -10,6 +10,9 @@ abstract interface class SessionStore {
   Future<void> clear();
   Future<bool> hasSeenOnboarding();
   Future<void> markOnboardingSeen();
+  Future<String?> readApiBaseUrl();
+  Future<void> writeApiBaseUrl(String baseUrl);
+  Future<void> clearApiBaseUrl();
 }
 
 class SecureSessionStore implements SessionStore {
@@ -18,6 +21,7 @@ class SecureSessionStore implements SessionStore {
 
   static const _key = 'credify.auth.session.v1';
   static const _onboardingKey = 'credify.onboarding.seen.v1';
+  static const _apiBaseUrlKey = 'credify.api.base_url.v1';
   final FlutterSecureStorage _storage;
 
   @override
@@ -52,17 +56,30 @@ class SecureSessionStore implements SessionStore {
   @override
   Future<void> markOnboardingSeen() =>
       _storage.write(key: _onboardingKey, value: 'true');
+
+  @override
+  Future<String?> readApiBaseUrl() => _storage.read(key: _apiBaseUrlKey);
+
+  @override
+  Future<void> writeApiBaseUrl(String baseUrl) =>
+      _storage.write(key: _apiBaseUrlKey, value: baseUrl);
+
+  @override
+  Future<void> clearApiBaseUrl() => _storage.delete(key: _apiBaseUrlKey);
 }
 
 class MemorySessionStore implements SessionStore {
   MemorySessionStore({
     CredifySession? initialSession,
     bool onboardingSeen = false,
+    String? apiBaseUrl,
   }) : _session = initialSession,
-       _onboardingSeen = onboardingSeen;
+       _onboardingSeen = onboardingSeen,
+       _apiBaseUrl = apiBaseUrl;
 
   CredifySession? _session;
   bool _onboardingSeen;
+  String? _apiBaseUrl;
 
   @override
   Future<CredifySession?> read() async => _session;
@@ -78,4 +95,13 @@ class MemorySessionStore implements SessionStore {
 
   @override
   Future<void> markOnboardingSeen() async => _onboardingSeen = true;
+
+  @override
+  Future<String?> readApiBaseUrl() async => _apiBaseUrl;
+
+  @override
+  Future<void> writeApiBaseUrl(String baseUrl) async => _apiBaseUrl = baseUrl;
+
+  @override
+  Future<void> clearApiBaseUrl() async => _apiBaseUrl = null;
 }

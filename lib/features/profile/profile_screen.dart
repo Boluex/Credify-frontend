@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'server_connection_sheet.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -225,6 +226,16 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.dashboard_customize_outlined,
                   subtitle: 'KYC, liveness and sample product states',
                   onTap: () => context.go('/previews'),
+                ),
+                const Divider(indent: 52),
+                MenuRow(
+                  'Server connection',
+                  icon: Icons.cloud_outlined,
+                  subtitle: appState.serverBaseUrl.replaceFirst(
+                    RegExp(r'/api/v1$'),
+                    '',
+                  ),
+                  onTap: () => showServerConnectionSheet(context),
                 ),
               ],
             ),

@@ -6,6 +6,7 @@ import 'package:credify/data/credify_api.dart';
 import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../profile/server_connection_sheet.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -672,6 +673,13 @@ class _AuthScreenState extends State<AuthScreen> {
     final appState = AppScope.of(context);
     return Screen(
       title: widget.login ? 'Log in' : 'Create account',
+      actions: [
+        IconButton(
+          tooltip: 'Server connection',
+          icon: const Icon(Icons.cloud_outlined),
+          onPressed: () => showServerConnectionSheet(context),
+        ),
+      ],
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
