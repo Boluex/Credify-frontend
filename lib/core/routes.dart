@@ -17,6 +17,7 @@ import '../features/verification/verification_model.dart';
 import '../features/wallet/activity_screen.dart';
 import '../features/wallet/funding_screen.dart';
 import '../features/wallet/home_screen.dart';
+import '../features/wallet/qr_scanner_screen.dart';
 import '../features/wallet/send_receive_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -67,7 +68,10 @@ Route<dynamic> buildRoute(RouteSettings settings) {
       '/fund' => const FundingScreen(),
       '/banks' => const BanksScreen(),
       '/banks/link' => const LinkBankScreen(),
-      '/send' => const SendScreen(),
+      '/send' => SendScreen(
+        initialRecipientQuery: args is String ? args : null,
+      ),
+      '/scan-qr' => const QrScannerScreen(),
       '/receive' => const ReceiveScreen(),
       '/receive/preview' => const ReceiveScreen(preview: true),
       '/payment/review' =>

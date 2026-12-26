@@ -17,6 +17,7 @@ class PaymentDraft {
     required this.amount,
     this.recipientName,
     this.recipientAccountNumber,
+    this.removeBeneficiaryAfterSend = false,
   });
 
   final String beneficiaryId;
@@ -24,10 +25,12 @@ class PaymentDraft {
   final String amount;
   final String? recipientName;
   final String? recipientAccountNumber;
+  final bool removeBeneficiaryAfterSend;
 }
 
 class SendScreen extends StatefulWidget {
-  const SendScreen({super.key});
+  const SendScreen({super.key, this.initialRecipientQuery});
+  final String? initialRecipientQuery;
   @override
   State<SendScreen> createState() => _SendScreenState();
 }
@@ -38,9 +41,23 @@ class _SendScreenState extends State<SendScreen> {
   final _amount = TextEditingController();
   String? _beneficiaryId;
   AccountLookupResult? _lookedUp;
+  bool _saveToBeneficiaries = true;
+  bool _alreadySaved = false;
   bool _loadedForSignedInUser = false;
+  bool _handledInitialQuery = false;
   bool _lookingUp = false;
+  bool _savingBen = false;
+  bool _continuing = false;
   String? _lookupError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialRecipientQuery != null &&
+        widget.initialRecipientQuery!.isNotEmpty) {
+      _lookupController.text = widget.initialRecipientQuery!;
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -48,10 +65,16 @@ class _SendScreenState extends State<SendScreen> {
     final state = AppScope.of(context);
     if (state.isAuthenticated && !_loadedForSignedInUser) {
       _loadedForSignedInUser = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        state.loadBeneficiaries();
-        state.loadWallet();
+        await Future.wait([state.loadBeneficiaries(), state.loadWallet()]);
+        if (mounted &&
+            !_handledInitialQuery &&
+            widget.initialRecipientQuery != null &&
+            widget.initialRecipientQuery!.isNotEmpty) {
+          _handledInitialQuery = true;
+          _lookupRecipient();
+        }
       });
     }
     if (!state.isAuthenticated) {
@@ -66,7 +89,15 @@ class _SendScreenState extends State<SendScreen> {
     super.dispose();
   }
 
-  Future<void> _lookupAndSelect() async {
+  Future<void> _scanQr() async {
+    final scanned = await Navigator.of(context).pushNamed('/scan-qr');
+    if (scanned is String && scanned.isNotEmpty && mounted) {
+      _lookupController.text = scanned;
+      await _lookupRecipient();
+    }
+  }
+
+  Future<void> _lookupRecipient() async {
     final query = _lookupController.text.trim();
     if (query.length < 3) {
       setState(
@@ -83,11 +114,15 @@ class _SendScreenState extends State<SendScreen> {
     final state = AppScope.of(context);
     try {
       final match = await state.lookupAccount(query);
-      final beneficiary = await state.addBeneficiary(match.userId);
       if (!mounted) return;
+      final existing = state.beneficiaries
+          .where((b) => b.recipientUserId == match.userId)
+          .firstOrNull;
       setState(() {
         _lookedUp = match;
-        _beneficiaryId = beneficiary.id;
+        _beneficiaryId = existing?.id;
+        _alreadySaved = existing != null;
+        _saveToBeneficiaries = true;
       });
       context.message('Verified ${match.fullName} (${match.accountNumber}).');
     } on ApiException catch (error) {
@@ -103,56 +138,133 @@ class _SendScreenState extends State<SendScreen> {
     }
   }
 
+  Future<void> _saveCurrentBeneficiary() async {
+    final match = _lookedUp;
+    if (match == null || _savingBen) return;
+    setState(() => _savingBen = true);
+    try {
+      final created = await AppScope.of(context).addBeneficiary(match.userId);
+      if (!mounted) return;
+      setState(() {
+        _beneficiaryId = created.id;
+        _alreadySaved = true;
+        _saveToBeneficiaries = true;
+      });
+      context.message('${match.fullName} saved to your beneficiaries.');
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _lookupError = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _lookupError = 'Could not save beneficiary right now.');
+      }
+    } finally {
+      if (mounted) setState(() => _savingBen = false);
+    }
+  }
+
+  Future<void> _continueToReview() async {
+    final state = AppScope.of(context);
+    if (!state.isAuthenticated) {
+      context.go('/login');
+      return;
+    }
+    if (!_form.currentState!.validate()) return;
+
+    String? beneficiaryId = _beneficiaryId;
+    String? recipientUserId;
+    String? recipientName;
+    String? recipientAccount;
+    bool removeAfterSend = false;
+
+    if (_lookedUp != null) {
+      recipientUserId = _lookedUp!.userId;
+      recipientName = _lookedUp!.fullName;
+      recipientAccount = _lookedUp!.accountNumber;
+      if (beneficiaryId == null) {
+        setState(() {
+          _continuing = true;
+          _lookupError = null;
+        });
+        try {
+          final created = await state.addBeneficiary(_lookedUp!.userId);
+          beneficiaryId = created.id;
+          removeAfterSend = !_saveToBeneficiaries && !_alreadySaved;
+        } on ApiException catch (error) {
+          if (mounted) setState(() => _lookupError = error.message);
+          return;
+        } catch (_) {
+          if (mounted) {
+            setState(() => _lookupError = 'Could not prepare recipient.');
+          }
+          return;
+        } finally {
+          if (mounted) setState(() => _continuing = false);
+        }
+      }
+    } else if (beneficiaryId != null) {
+      final saved = state.savedBeneficiaries
+          .where((b) => b.id == beneficiaryId)
+          .firstOrNull;
+      final basic = state.beneficiaries
+          .where((b) => b.id == beneficiaryId)
+          .firstOrNull;
+      if (saved != null) {
+        recipientUserId = saved.recipientUserId;
+        recipientName = saved.fullName;
+        recipientAccount = saved.accountNumber;
+      } else if (basic != null) {
+        recipientUserId = basic.recipientUserId;
+        final known = state.knownRecipients[basic.recipientUserId];
+        recipientName = known?.fullName;
+        recipientAccount = known?.accountNumber;
+      }
+    }
+
+    if (beneficiaryId == null || recipientUserId == null) {
+      setState(
+        () => _lookupError =
+            'Verify a recipient account or select a saved beneficiary.',
+      );
+      return;
+    }
+
+    final rawAmt = _amount.text.trim();
+    final canonicalAmt = rawAmt.contains('.') ? rawAmt : '$rawAmt.00';
+    if (!mounted) return;
+    FocusScope.of(context).unfocus();
+    context.go(
+      '/payment/review',
+      PaymentDraft(
+        beneficiaryId: beneficiaryId,
+        recipientUserId: recipientUserId,
+        amount: canonicalAmt,
+        recipientName: recipientName,
+        recipientAccountNumber: recipientAccount,
+        removeBeneficiaryAfterSend: removeAfterSend,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final wallet = state.wallet;
     return Screen(
       title: 'Send money',
+      actions: [
+        if (state.isAuthenticated)
+          IconButton(
+            tooltip: 'Scan QR code',
+            onPressed: _scanQr,
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+          ),
+      ],
       bottom: ActionButton(
         'Continue to transfer',
-        busy: state.transfersLoading,
-        onPressed: () {
-          if (!state.isAuthenticated) {
-            context.go('/login');
-            return;
-          }
-          if (!_form.currentState!.validate()) return;
-          if (_beneficiaryId == null) {
-            setState(
-              () => _lookupError =
-                  'Look up a recipient account or select a saved beneficiary.',
-            );
-            return;
-          }
-          BeneficiaryRecord? selected;
-          for (final b in state.beneficiaries) {
-            if (b.id == _beneficiaryId) {
-              selected = b;
-              break;
-            }
-          }
-          if (selected == null) {
-            setState(() => _beneficiaryId = null);
-            return;
-          }
-          final known = _lookedUp?.userId == selected.recipientUserId
-              ? _lookedUp
-              : state.knownRecipients[selected.recipientUserId];
-          final rawAmt = _amount.text.trim();
-          final canonicalAmt = rawAmt.contains('.') ? rawAmt : '$rawAmt.00';
-          FocusScope.of(context).unfocus();
-          context.go(
-            '/payment/review',
-            PaymentDraft(
-              beneficiaryId: selected.id,
-              recipientUserId: selected.recipientUserId,
-              amount: canonicalAmt,
-              recipientName: known?.fullName,
-              recipientAccountNumber: known?.accountNumber,
-            ),
-          );
-        },
+        busy: _continuing || state.transfersLoading,
+        onPressed: _continuing || state.transfersLoading
+            ? null
+            : _continueToReview,
       ),
       child: Form(
         key: _form,
@@ -162,7 +274,7 @@ class _SendScreenState extends State<SendScreen> {
             const Heading(
               'Send to a Credify account',
               subtitle:
-                  'Look up any Credify user by their 10-digit account number, email, or phone number.',
+                  'Enter a 10-digit account number, email, phone, or scan a friend’s Receive QR code.',
             ),
             if (!state.isAuthenticated)
               Panel(
@@ -187,12 +299,20 @@ class _SendScreenState extends State<SendScreen> {
                       controller: _lookupController,
                       hint: 'e.g. 8100000010 or friend@example.com',
                       prefixIcon: Icons.search_rounded,
+                      suffix: IconButton(
+                        tooltip: 'Scan QR code',
+                        onPressed: _scanQr,
+                        icon: Icon(
+                          Icons.qr_code_scanner_rounded,
+                          color: context.colors.primary,
+                        ),
+                      ),
                     ),
                     ActionButton(
                       'Verify recipient',
                       outline: true,
                       busy: _lookingUp,
-                      onPressed: _lookingUp ? null : _lookupAndSelect,
+                      onPressed: _lookingUp ? null : _lookupRecipient,
                     ),
                     if (_lookupError != null) ...[
                       const SizedBox(height: 12),
@@ -210,30 +330,88 @@ class _SendScreenState extends State<SendScreen> {
                             width: 1.2,
                           ),
                         ),
-                        child: Row(
+                        child: Column(
                           children: [
-                            AvatarInitials(name: _lookedUp!.fullName, size: 40),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _lookedUp!.fullName,
-                                    style: context.text.labelLarge,
+                            Row(
+                              children: [
+                                AvatarInitials(
+                                  name: _lookedUp!.fullName,
+                                  size: 40,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _lookedUp!.fullName,
+                                        style: context.text.labelLarge,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Credify · ${_lookedUp!.accountNumber}',
+                                        style: context.text.bodySmall,
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Credify · ${_lookedUp!.accountNumber}',
-                                    style: context.text.bodySmall,
+                                ),
+                                Icon(
+                                  Icons.verified_rounded,
+                                  color: context.colors.primary,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            const Divider(height: 1),
+                            if (_alreadySaved)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.bookmark_added_rounded,
+                                      size: 18,
+                                      color: context.colors.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Saved in your beneficiaries',
+                                      style: context.text.bodySmall?.copyWith(
+                                        color: context.colors.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SwitchListTile.adaptive(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(
+                                        'Save to beneficiaries',
+                                        style: context.text.labelMedium,
+                                      ),
+                                      value: _saveToBeneficiaries,
+                                      onChanged: (v) => setState(
+                                        () => _saveToBeneficiaries = v,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _savingBen
+                                        ? null
+                                        : _saveCurrentBeneficiary,
+                                    child: Text(
+                                      _savingBen ? 'Saving…' : 'Save now',
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                            Icon(
-                              Icons.verified_rounded,
-                              color: context.colors.primary,
-                            ),
                           ],
                         ),
                       ),
@@ -241,15 +419,33 @@ class _SendScreenState extends State<SendScreen> {
                   ],
                 ),
               ),
-              if (state.beneficiaries.isNotEmpty) ...[
-                const SectionLabel('Recent recipients'),
+              if (state.beneficiaries.isNotEmpty ||
+                  state.savedBeneficiaries.isNotEmpty) ...[
+                const SectionLabel('Saved beneficiaries'),
                 Panel(
                   child: _SavedBeneficiaryPicker(
                     selectedId: _beneficiaryId,
-                    onChanged: (value) => setState(() {
-                      _beneficiaryId = value;
+                    onChanged: (id, lookup) => setState(() {
+                      _beneficiaryId = id;
+                      _lookedUp = lookup;
+                      _alreadySaved = true;
+                      _saveToBeneficiaries = true;
                       _lookupError = null;
+                      if (lookup != null) {
+                        _lookupController.text = lookup.accountNumber;
+                      }
                     }),
+                    onDelete: (id) async {
+                      await state.deleteBeneficiary(id);
+                      if (!context.mounted) return;
+                      if (_beneficiaryId == id) {
+                        setState(() {
+                          _beneficiaryId = null;
+                          _alreadySaved = false;
+                        });
+                      }
+                      context.message('Beneficiary removed.');
+                    },
                     onRefresh: state.loadBeneficiaries,
                   ),
                 ),
@@ -323,42 +519,64 @@ class _SavedBeneficiaryPicker extends StatelessWidget {
   const _SavedBeneficiaryPicker({
     required this.selectedId,
     required this.onChanged,
+    required this.onDelete,
     required this.onRefresh,
   });
 
   final String? selectedId;
-  final ValueChanged<String?> onChanged;
+  final void Function(String id, AccountLookupResult? lookup) onChanged;
+  final Future<void> Function(String id) onDelete;
   final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final beneficiaries = state.beneficiaries;
-    if (state.beneficiariesLoading && beneficiaries.isEmpty) {
+    final directory = state.savedBeneficiaries;
+    final raw = state.beneficiaries;
+    if (state.beneficiariesLoading && directory.isEmpty && raw.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
+    final items = directory.isNotEmpty
+        ? directory
+        : raw
+              .map((b) {
+                final known = state.knownRecipients[b.recipientUserId];
+                return SavedBeneficiaryDirectoryItem(
+                  id: b.id,
+                  recipientUserId: b.recipientUserId,
+                  fullName:
+                      known?.fullName ??
+                      'Credify user ${b.recipientUserId.substring(0, 8)}…',
+                  accountNumber: known?.accountNumber,
+                  createdAt: b.createdAt,
+                );
+              })
+              .toList(growable: false);
+
     return Column(
       children: [
-        for (var i = 0; i < beneficiaries.length; i++) ...[
+        for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           Builder(
             builder: (context) {
-              final beneficiary = beneficiaries[i];
-              final known = state.knownRecipients[beneficiary.recipientUserId];
-              final title =
-                  known?.fullName ??
-                  'Credify user ${beneficiary.recipientUserId.substring(0, 8)}…';
-              final subtitle = known != null
-                  ? 'Account ${known.accountNumber}'
-                  : 'Saved Credify recipient';
-              final selected = beneficiary.id == selectedId;
+              final item = items[i];
+              final selected = item.id == selectedId;
               return InkWell(
-                onTap: () => onChanged(beneficiary.id),
+                onTap: () => onChanged(
+                  item.id,
+                  item.accountNumber != null
+                      ? AccountLookupResult(
+                          userId: item.recipientUserId,
+                          fullName: item.fullName,
+                          accountNumber: item.accountNumber!,
+                        )
+                      : null,
+                ),
                 borderRadius: BorderRadius.circular(14),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+                    horizontal: 12,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
                     color: selected
@@ -371,15 +589,30 @@ class _SavedBeneficiaryPicker extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      AvatarInitials(name: title, size: 36),
+                      AvatarInitials(name: item.fullName, size: 36),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(title, style: context.text.labelLarge),
-                            Text(subtitle, style: context.text.bodySmall),
+                            Text(item.fullName, style: context.text.labelLarge),
+                            Text(
+                              item.accountNumber != null
+                                  ? 'Account ${item.accountNumber}'
+                                  : 'Saved Credify recipient',
+                              style: context.text.bodySmall,
+                            ),
                           ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove beneficiary',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => onDelete(item.id),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
+                          color: context.colors.onSurfaceVariant,
                         ),
                       ),
                       Icon(
@@ -459,6 +692,11 @@ class _ReviewPaymentScreenState extends State<ReviewPaymentScreen> {
         workflowId: intent.id,
         password: pwd,
       );
+      if (widget.draft.removeBeneficiaryAfterSend) {
+        try {
+          await state.deleteBeneficiary(widget.draft.beneficiaryId);
+        } catch (_) {}
+      }
       _password.clear();
       if (!mounted) return;
       if (executed.state == 'SUCCEEDED') {
@@ -528,7 +766,7 @@ class _ReviewPaymentScreenState extends State<ReviewPaymentScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const StatusChip('Settled on Fineract'),
+            const StatusChip('Instant transfer · Completed'),
             const SizedBox(height: 24),
             Panel(
               child: Column(
@@ -582,7 +820,7 @@ class _ReviewPaymentScreenState extends State<ReviewPaymentScreen> {
             const Heading(
               'Review and authorize.',
               subtitle:
-                  'Enter your account password to debit your Fineract NGN wallet and credit the recipient immediately.',
+                  'Enter your account password to debit your Credify NGN wallet and credit the recipient immediately.',
             ),
             Panel(
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
@@ -898,7 +1136,7 @@ class ReceiveScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${user!.fullName} · Credify Sandbox MFB',
+                    '${user!.fullName} · Credify MFB',
                     style: context.text.bodyMedium,
                   ),
                 ],
@@ -914,7 +1152,7 @@ class ReceiveScreen extends StatelessWidget {
                   boxShadow: context.cardShadow,
                 ),
                 child: QrImageView(
-                  data: 'credify:account:${wallet.accountNumber}',
+                  data: 'credify://pay?account=${wallet.accountNumber}',
                   size: 210,
                   backgroundColor: Colors.white,
                 ),
@@ -923,7 +1161,7 @@ class ReceiveScreen extends StatelessWidget {
             const SizedBox(height: 14),
             Center(
               child: Text(
-                'Any Credify user can send directly to ${wallet.accountNumber}',
+                'Scan with a phone camera (deep link) or tap Scan QR inside Credify Send to pay ${wallet.accountNumber}.',
                 textAlign: TextAlign.center,
                 style: context.text.bodyMedium,
               ),
@@ -935,7 +1173,7 @@ class ReceiveScreen extends StatelessWidget {
               icon: Icons.share_outlined,
               onPressed: () async {
                 final text =
-                    'Credify Account\nName: ${user.fullName}\nAccount Number: ${wallet.accountNumber}\nBank: Credify Sandbox MFB';
+                    'Credify Account\nName: ${user.fullName}\nAccount Number: ${wallet.accountNumber}\nPay link: credify://pay?account=${wallet.accountNumber}';
                 await Clipboard.setData(ClipboardData(text: text));
                 if (context.mounted) {
                   context.message('Full receive details copied.');

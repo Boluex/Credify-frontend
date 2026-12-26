@@ -184,10 +184,10 @@ class FaceVerificationScreen extends StatelessWidget {
             ),
             _Instruction(
               Icons.phone_android_outlined,
-              'Hold your phone steady',
+              'Follow the guided movements',
               options.preview
                   ? 'Follow the on-screen prompts when capture starts.'
-                  : 'Take one photo when you are ready.',
+                  : 'Turn your head left & right, open your mouth wide, and blink twice.',
             ),
             const SizedBox(height: 24),
             Notice(

@@ -428,6 +428,7 @@ class EventTierRecord {
     required this.quantityTotal,
     required this.quantitySold,
     required this.quantityRemaining,
+    required this.shareUrl,
   });
 
   final String id;
@@ -438,6 +439,7 @@ class EventTierRecord {
   final int quantityTotal;
   final int quantitySold;
   final int quantityRemaining;
+  final String shareUrl;
 
   factory EventTierRecord.fromJson(Map<String, dynamic> json) =>
       EventTierRecord(
@@ -449,6 +451,7 @@ class EventTierRecord {
         quantityTotal: _requiredInt(json, 'quantity_total'),
         quantitySold: _requiredInt(json, 'quantity_sold'),
         quantityRemaining: _requiredInt(json, 'quantity_remaining'),
+        shareUrl: _nullableString(json, 'share_url') ?? '',
       );
 }
 
@@ -464,10 +467,17 @@ class EventRecord {
     required this.category,
     required this.startsAt,
     required this.expectedAttendance,
+    required this.expiryOption,
+    required this.expiresAt,
+    required this.isExpired,
     required this.status,
+    required this.shareUrl,
     required this.totalCapacity,
     required this.totalSold,
     required this.totalRevenue,
+    required this.subwalletAccountNumber,
+    required this.subwalletBalance,
+    required this.totalWithdrawn,
     required this.isOrganizer,
     required this.tiers,
     required this.createdAt,
@@ -483,10 +493,17 @@ class EventRecord {
   final String category;
   final DateTime startsAt;
   final int expectedAttendance;
+  final String expiryOption;
+  final DateTime expiresAt;
+  final bool isExpired;
   final String status;
+  final String shareUrl;
   final int totalCapacity;
   final int totalSold;
   final String? totalRevenue;
+  final String? subwalletAccountNumber;
+  final String? subwalletBalance;
+  final String? totalWithdrawn;
   final bool isOrganizer;
   final List<EventTierRecord> tiers;
   final DateTime createdAt;
@@ -494,6 +511,7 @@ class EventRecord {
   factory EventRecord.fromJson(Map<String, dynamic> json) {
     final rawTiers = json['tiers'];
     if (rawTiers is! List) throw const FormatException('Invalid event tiers.');
+    final created = _requiredDateTime(json, 'created_at');
     return EventRecord(
       id: _requiredString(json, 'id'),
       code: _requiredString(json, 'code'),
@@ -505,10 +523,19 @@ class EventRecord {
       category: _requiredString(json, 'category'),
       startsAt: _requiredDateTime(json, 'starts_at'),
       expectedAttendance: _requiredInt(json, 'expected_attendance'),
+      expiryOption: _nullableString(json, 'expiry_option') ?? '1_month',
+      expiresAt:
+          _nullableDateTime(json, 'expires_at') ??
+          created.add(const Duration(days: 30)),
+      isExpired: _optionalBool(json, 'is_expired'),
       status: _requiredString(json, 'status'),
+      shareUrl: _nullableString(json, 'share_url') ?? '',
       totalCapacity: _requiredInt(json, 'total_capacity'),
       totalSold: _requiredInt(json, 'total_sold'),
       totalRevenue: _nullableString(json, 'total_revenue'),
+      subwalletAccountNumber: _nullableString(json, 'subwallet_account_number'),
+      subwalletBalance: _nullableString(json, 'subwallet_balance'),
+      totalWithdrawn: _nullableString(json, 'total_withdrawn'),
       isOrganizer: _optionalBool(json, 'is_organizer'),
       tiers: rawTiers
           .map((item) {
@@ -518,9 +545,68 @@ class EventRecord {
             return EventTierRecord.fromJson(item);
           })
           .toList(growable: false),
-      createdAt: _requiredDateTime(json, 'created_at'),
+      createdAt: created,
     );
   }
+}
+
+class EventWithdrawalReceipt {
+  const EventWithdrawalReceipt({
+    required this.id,
+    required this.eventId,
+    required this.reference,
+    required this.amount,
+    required this.currency,
+    required this.eventSubwalletBalance,
+    required this.mainWalletBalance,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String eventId;
+  final String reference;
+  final String amount;
+  final String currency;
+  final String eventSubwalletBalance;
+  final String mainWalletBalance;
+  final DateTime createdAt;
+
+  factory EventWithdrawalReceipt.fromJson(Map<String, dynamic> json) =>
+      EventWithdrawalReceipt(
+        id: _requiredString(json, 'id'),
+        eventId: _requiredString(json, 'event_id'),
+        reference: _requiredString(json, 'reference'),
+        amount: _requiredString(json, 'amount'),
+        currency: _requiredString(json, 'currency'),
+        eventSubwalletBalance: _requiredString(json, 'event_subwallet_balance'),
+        mainWalletBalance: _requiredString(json, 'main_wallet_balance'),
+        createdAt: _requiredDateTime(json, 'created_at'),
+      );
+}
+
+class SavedBeneficiaryDirectoryItem {
+  const SavedBeneficiaryDirectoryItem({
+    required this.id,
+    required this.recipientUserId,
+    required this.fullName,
+    required this.accountNumber,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String recipientUserId;
+  final String fullName;
+  final String? accountNumber;
+  final DateTime createdAt;
+
+  factory SavedBeneficiaryDirectoryItem.fromJson(Map<String, dynamic> json) =>
+      SavedBeneficiaryDirectoryItem(
+        id: _requiredString(json, 'id'),
+        recipientUserId: _requiredString(json, 'recipient_user_id'),
+        fullName: _requiredString(json, 'full_name'),
+        accountNumber: _nullableString(json, 'account_number'),
+        createdAt: _requiredDateTime(json, 'created_at'),
+      );
 }
 
 class EventTicketRecord {

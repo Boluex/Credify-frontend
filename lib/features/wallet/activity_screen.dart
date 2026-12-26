@@ -460,7 +460,7 @@ Future<void> showActivityReceiptSheet(
                     _Detail('Reference', record.reference!),
                   ],
                   const Divider(),
-                  _Detail('Ledger', 'Apache Fineract NGN'),
+                  _Detail('Settlement', 'Credify Instant NGN'),
                 ],
               ),
             ),

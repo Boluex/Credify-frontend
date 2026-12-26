@@ -347,7 +347,7 @@ class _VerificationOverviewState extends State<VerificationOverview> {
                   title: 'Verify your BVN',
                   subtitle: hasBvn
                       ? 'BVN approved · 10-digit account enabled'
-                      : 'Activates your Fineract NGN wallet & account number',
+                      : 'Activates your Credify NGN wallet & 10-digit account number',
                   done: !preview && hasBvn,
                   active: preview || (signedIn && !hasBvn),
                   onTap: () => preview

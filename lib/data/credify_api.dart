@@ -261,6 +261,25 @@ class CredifyApi {
     return _parse(AccountLookupResult.fromJson, json);
   }
 
+  Future<List<SavedBeneficiaryDirectoryItem>> listBeneficiariesDirectory({
+    int limit = 50,
+  }) async {
+    _checkLimit(limit);
+    final response = await _requestProtected(
+      'GET',
+      '/accounts/beneficiaries',
+      query: {'limit': '$limit'},
+    );
+    final json = _decodeJson(response);
+    if (json is! List) throw _invalidResponse();
+    return json
+        .map((item) {
+          if (item is! Map<String, dynamic>) throw _invalidResponse();
+          return _parse(SavedBeneficiaryDirectoryItem.fromJson, item);
+        })
+        .toList(growable: false);
+  }
+
   Future<List<ActivityRecord>> listActivity({int limit = 50}) async {
     _checkLimit(limit);
     final json = await _requestProtectedJson(
@@ -452,6 +471,7 @@ class CredifyApi {
     required String category,
     required DateTime startsAt,
     required int expectedAttendance,
+    required String expiryOption,
     required List<Map<String, dynamic>> tiers,
   }) async {
     final json = await _requestProtectedJson(
@@ -464,10 +484,23 @@ class CredifyApi {
         'category': category,
         'starts_at': startsAt.toUtc().toIso8601String(),
         'expected_attendance': expectedAttendance,
+        'expiry_option': expiryOption,
         'tiers': tiers,
       },
     );
     return _parse(EventRecord.fromJson, json);
+  }
+
+  Future<EventWithdrawalReceipt> withdrawEventFunds({
+    required String eventId,
+    required String idempotencyKey,
+  }) async {
+    final json = await _requestProtectedJson(
+      'POST',
+      '/events/$eventId/withdraw',
+      headers: {'Idempotency-Key': idempotencyKey},
+    );
+    return _parse(EventWithdrawalReceipt.fromJson, json);
   }
 
   Future<EventRecord> getEvent(String eventId) async {

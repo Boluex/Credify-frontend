@@ -232,7 +232,7 @@ class _FundingScreenState extends State<FundingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Credit synthetic NGN directly into your Fineract ledger to test transfers, bills, and event tickets.',
+                        'Top up your Credify NGN wallet instantly to test transfers, bills, exams, and event tickets.',
                         style: context.text.bodyMedium,
                       ),
                       const SizedBox(height: 14),
@@ -334,8 +334,8 @@ class _FundingScreenState extends State<FundingScreen> {
                     Divider(height: 20),
                     _FundingStep(
                       '3',
-                      'Instant ledger settlement',
-                      'Your Fineract balance updates immediately upon confirmation.',
+                      'Instant settlement',
+                      'Your Credify wallet balance updates immediately upon confirmation.',
                     ),
                   ],
                 ),

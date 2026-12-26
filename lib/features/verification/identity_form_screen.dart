@@ -165,7 +165,7 @@ class _IdentityFormScreenState extends State<IdentityFormScreen> {
             Heading(
               'Your Credify wallet is live!',
               subtitle:
-                  'Your synthetic ${kind.label} was approved and your NGN wallet has been activated on Apache Fineract.',
+                  'Your ${kind.label} has been approved and your Credify NGN wallet is now active.',
             ),
             if (acct != null)
               Panel(

@@ -26,6 +26,7 @@ class AppState extends ChangeNotifier {
   bool kycLoading = false;
 
   List<BeneficiaryRecord> beneficiaries = const [];
+  List<SavedBeneficiaryDirectoryItem> savedBeneficiaries = const [];
   bool beneficiariesLoading = false;
   String? beneficiariesErrorCode;
   final Map<String, AccountLookupResult> knownRecipients = {};
@@ -37,6 +38,17 @@ class AppState extends ChangeNotifier {
   List<ActivityRecord> activity = const [];
   bool activityLoading = false;
   String? activityErrorCode;
+  final Set<String> _readNotificationIds = {};
+
+  int get unreadNotificationCount =>
+      activity.where((item) => !_readNotificationIds.contains(item.id)).length;
+
+  void markNotificationsRead() {
+    for (final item in activity) {
+      _readNotificationIds.add(item.id);
+    }
+    notifyListeners();
+  }
 
   bool get isAuthenticated => session != null && user != null;
 
@@ -163,9 +175,11 @@ class AppState extends ChangeNotifier {
       activity = const [];
       activityErrorCode = null;
       beneficiaries = const [];
+      savedBeneficiaries = const [];
       beneficiariesErrorCode = null;
       kycSubmissions = const [];
       knownRecipients.clear();
+      _readNotificationIds.clear();
       notifyListeners();
     }
   }
@@ -334,6 +348,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       beneficiaries = await api.listBeneficiaries();
+      try {
+        savedBeneficiaries = await api.listBeneficiariesDirectory();
+        for (final item in savedBeneficiaries) {
+          if (item.accountNumber != null) {
+            knownRecipients[item.recipientUserId] = AccountLookupResult(
+              userId: item.recipientUserId,
+              fullName: item.fullName,
+              accountNumber: item.accountNumber!,
+            );
+          }
+        }
+      } catch (_) {
+        // Fallback cleanly if sandbox directory is disabled.
+      }
     } on ApiException catch (error) {
       beneficiariesErrorCode = error.code;
       _clearExpiredSession(error);
@@ -352,8 +380,41 @@ class AppState extends ChangeNotifier {
         created,
         ...beneficiaries.where((item) => item.id != created.id),
       ];
-      notifyListeners();
+      await loadBeneficiaries();
       return created;
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+      rethrow;
+    }
+  }
+
+  Future<void> deleteBeneficiary(String beneficiaryId) async {
+    try {
+      await api.deleteBeneficiary(beneficiaryId);
+      beneficiaries = beneficiaries
+          .where((item) => item.id != beneficiaryId)
+          .toList(growable: false);
+      savedBeneficiaries = savedBeneficiaries
+          .where((item) => item.id != beneficiaryId)
+          .toList(growable: false);
+      notifyListeners();
+    } on ApiException catch (error) {
+      _clearExpiredSession(error);
+      rethrow;
+    }
+  }
+
+  Future<EventWithdrawalReceipt> withdrawEventFunds({
+    required String eventId,
+    required String idempotencyKey,
+  }) async {
+    try {
+      final receipt = await api.withdrawEventFunds(
+        eventId: eventId,
+        idempotencyKey: idempotencyKey,
+      );
+      await Future.wait([loadWallet(), loadActivity()]);
+      return receipt;
     } on ApiException catch (error) {
       _clearExpiredSession(error);
       rethrow;

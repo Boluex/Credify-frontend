@@ -15,9 +15,8 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late final AnimationController _intro;
-  late final AnimationController _bar;
   Timer? _minimumDisplay;
   bool _readyToNavigate = false;
   bool _navigating = false;
@@ -29,10 +28,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1100),
     )..forward();
-    _bar = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat();
     _minimumDisplay = Timer(const Duration(milliseconds: 1450), () {
       if (!mounted) return;
       setState(() => _readyToNavigate = true);
@@ -43,7 +38,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   void dispose() {
     _minimumDisplay?.cancel();
     _intro.dispose();
-    _bar.dispose();
     super.dispose();
   }
 
@@ -168,19 +162,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       ),
                     ),
                   ),
-                  Positioned(
-                    bottom: 52,
-                    left: 0,
-                    right: 0,
-                    child: ExcludeSemantics(
-                      child: Center(
-                        child: _HairlineShimmerBar(
-                          controller: _bar,
-                          animate: !motionDisabled,
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -213,56 +194,6 @@ class _SubtleSheenPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _HairlineShimmerBar extends StatelessWidget {
-  const _HairlineShimmerBar({required this.controller, required this.animate});
-  final AnimationController controller;
-  final bool animate;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(999),
-    child: Container(
-      width: 112,
-      height: 3.5,
-      color: Colors.white.withValues(alpha: 0.22),
-      child: animate
-          ? AnimatedBuilder(
-              animation: controller,
-              builder: (context, _) {
-                final x = -48 + 160 * controller.value;
-                return Stack(
-                  children: [
-                    Positioned(
-                      left: x,
-                      top: 0,
-                      bottom: 0,
-                      width: 48,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withValues(alpha: 0.0),
-                              Colors.white.withValues(alpha: 0.92),
-                              Colors.white.withValues(alpha: 0.0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            )
-          : FractionallySizedBox(
-              widthFactor: 0.45,
-              alignment: Alignment.centerLeft,
-              child: Container(color: Colors.white.withValues(alpha: 0.8)),
-            ),
-    ),
-  );
 }
 
 class OnboardingScreen extends StatefulWidget {

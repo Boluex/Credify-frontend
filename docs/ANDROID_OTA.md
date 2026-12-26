@@ -4,9 +4,15 @@ Credify uses Shorebird for a **USB-phone test build**. `shorebird.yaml` pins
 Flutter 3.35.7 because Shorebird documents a Dart/Flutter mismatch for the
 workspace's system Flutter 3.35.3. Automatic patch checks remain enabled.
 The Android app ID is `app.credify.credify`, and the current version is
-`2.1.0+4` (Shorebird app ID `407540bd-3e42-4eaf-8fc0-7b96fc945c75`).
-Release `2.1.0+4` is published alongside Patch 2 (`stable`) on `2.0.1+3`;
-earlier releases `2.0.0+2` and `1.0.0+1` remain available for older installs. This pilot
+`2.2.0+5` (Shorebird app ID `407540bd-3e42-4eaf-8fc0-7b96fc945c75`).
+Release `2.2.0+5` adds native Android shake-to-activity detection,
+`credify://pay` QR deep linking, on-device ML Kit active guided liveness
+(turn left/right, open mouth wide, blink twice), in-app QR scanning, live
+notification alerts with unread badge, explicit save-to-beneficiaries, clean
+splash without progress bar, zero internal ledger brand copy, and event
+sub-wallet + Remita/Flutterwave-style web checkout links. Earlier releases
+`2.1.0+4`, `2.0.1+3` (with stable patches 1–2), `2.0.0+2`, and `1.0.0+1`
+remain available for older installs. This pilot
 uses the existing Android debug signing key. Keep it on the same development
 machine for pilot builds; set up a durable release key before broader
 distribution. Switching signing keys requires reinstalling the

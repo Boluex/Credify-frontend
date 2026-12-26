@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../core/app_state.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../wallet/activity_screen.dart';
 
 class ReferralsScreen extends StatelessWidget {
   const ReferralsScreen({super.key});
@@ -76,66 +79,169 @@ class ReferralsScreen extends StatelessWidget {
   );
 }
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, this.preview = false});
   final bool preview;
+
   @override
-  Widget build(BuildContext context) => Screen(
-    title: 'Notifications',
-    preview: preview,
-    actions: [
-      IconButton(
-        tooltip: 'Notification preferences',
-        onPressed: () => context.go('/notification-settings'),
-        icon: const Icon(Icons.tune_rounded),
-      ),
-    ],
-    child: preview
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SectionLabel('Sample updates'),
-              Panel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  bool _initialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.preview || _initialized) return;
+    _initialized = true;
+    final state = AppScope.of(context);
+    if (state.isAuthenticated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await state.loadActivity();
+        if (mounted) state.markNotificationsRead();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = widget.preview;
+    final state = preview ? null : AppScope.of(context);
+    final items = state?.activity ?? const [];
+
+    return Screen(
+      title: 'Notifications',
+      preview: preview,
+      actions: [
+        if (!preview && (state?.isAuthenticated ?? false))
+          IconButton(
+            tooltip: 'Refresh alerts',
+            onPressed: () async {
+              await state!.loadActivity();
+              state.markNotificationsRead();
+            },
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        IconButton(
+          tooltip: 'Notification preferences',
+          onPressed: () => context.go('/notification-settings'),
+          icon: const Icon(Icons.tune_rounded),
+        ),
+      ],
+      child: preview
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionLabel('Sample updates'),
+                Panel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      MenuRow(
+                        'Money received',
+                        icon: Icons.south_west_rounded,
+                        subtitle: 'Sample · Ada O. sent ₦500.00',
+                        onTap: () => context.go('/activity/preview'),
+                      ),
+                      const Divider(indent: 52),
+                      MenuRow(
+                        'Data delivered',
+                        icon: Icons.wifi_rounded,
+                        subtitle: 'Sample · 2GB delivered',
+                        onTap: () => context.go('/purchase/status'),
+                      ),
+                      const Divider(indent: 52),
+                      MenuRow(
+                        'New device signed in',
+                        icon: Icons.shield_outlined,
+                        subtitle: 'Sample · Samsung A54',
+                        onTap: () => context.go('/security'),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    MenuRow(
-                      'Money received',
-                      icon: Icons.south_west_rounded,
-                      subtitle: 'Sample · Ada O. sent ₦500.00',
-                      onTap: () => context.go('/activity/preview'),
-                    ),
-                    const Divider(indent: 52),
-                    MenuRow(
-                      'Data delivered',
-                      icon: Icons.wifi_rounded,
-                      subtitle: 'Sample · 2GB delivered',
-                      onTap: () => context.go('/purchase/status'),
-                    ),
-                    const Divider(indent: 52),
-                    MenuRow(
-                      'New device signed in',
-                      icon: Icons.shield_outlined,
-                      subtitle: 'Sample · Samsung A54',
-                      onTap: () => context.go('/security'),
-                    ),
-                  ],
+              ],
+            )
+          : !state!.isAuthenticated
+          ? Panel(
+              child: EmptyState(
+                icon: Icons.notifications_none_rounded,
+                title: 'Sign in for payment alerts',
+                description:
+                    'Incoming transfers, bill receipts, and event ticket alerts appear here after sign-in.',
+                action: ActionButton(
+                  'Log in',
+                  onPressed: () => context.go('/login'),
                 ),
               ),
-            ],
-          )
-        : const Panel(
-            child: EmptyState(
-              icon: Icons.notifications_none_rounded,
-              title: 'You’re all caught up.',
-              description:
-                  'Payment updates and account alerts will appear here when your account is connected.',
+            )
+          : state.activityLoading && items.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : items.isEmpty
+          ? const Panel(
+              child: EmptyState(
+                icon: Icons.notifications_none_rounded,
+                title: 'You’re all caught up.',
+                description:
+                    'Payment alerts, electricity tokens, exam e-PINs, and event sales will appear here.',
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionLabel('Recent alerts (${items.length})'),
+                Panel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i > 0) const Divider(indent: 52),
+                        Builder(
+                          builder: (context) {
+                            final item = items[i];
+                            final sign = item.isIncoming ? '+' : '−';
+                            final amt =
+                                '$sign${formatMoney(item.currency, item.amount)}';
+                            final dateLabel = MaterialLocalizations.of(
+                              context,
+                            ).formatMediumDate(item.createdAt.toLocal());
+                            final icon = switch (item.kind) {
+                              'funding' => Icons.add_circle_outline_rounded,
+                              'bill' => Icons.receipt_long_rounded,
+                              'ticket' => Icons.confirmation_num_outlined,
+                              _ =>
+                                item.isIncoming
+                                    ? Icons.south_west_rounded
+                                    : Icons.arrow_outward_rounded,
+                            };
+                            return MenuRow(
+                              item.title,
+                              icon: icon,
+                              subtitle: '$amt · ${item.subtitle} · $dateLabel',
+                              onTap: () =>
+                                  showActivityReceiptSheet(context, item),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-  );
+    );
+  }
 }
 
 class HelpScreen extends StatefulWidget {

@@ -1,12 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/credify_api.dart';
 import '../../data/models.dart';
+
+const _expiryOptions = [
+  ('2_weeks', '2 weeks'),
+  ('3_weeks', '3 weeks'),
+  ('1_month', '1 month'),
+  ('2_months', '2 months (max)'),
+];
+
+String _expiryLabel(String code) => switch (code) {
+  '2_weeks' => '2 weeks',
+  '3_weeks' => '3 weeks',
+  '1_month' => '1 month',
+  '2_months' => '2 months',
+  _ => '1 month',
+};
 
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
@@ -100,7 +116,7 @@ class _EventsScreenState extends State<EventsScreen> {
           const Heading(
             'Discover & host events.',
             subtitle:
-                'Create events with Regular, Premium, and Exclusive tickets, or buy QR passes straight from your wallet.',
+                'Share tiered payment links (Regular, Premium, Exclusive) with friends, track sales in your event wallet, and withdraw anytime.',
           ),
           if (!state.isAuthenticated)
             Panel(
@@ -108,7 +124,7 @@ class _EventsScreenState extends State<EventsScreen> {
                 icon: Icons.confirmation_num_outlined,
                 title: 'Sign in for events & ticketing',
                 description:
-                    'Host events, sell tiered tickets directly to your Fineract wallet, and manage QR passes.',
+                    'Host events, share payment checkout links, track sales in your event wallet, and withdraw to your Credify balance.',
                 action: ActionButton(
                   'Log in',
                   onPressed: () => context.go('/login'),
@@ -155,7 +171,7 @@ class _EventsScreenState extends State<EventsScreen> {
                 controller: _search,
                 onSubmitted: (_) => _refresh(),
                 decoration: InputDecoration(
-                  hintText: 'Search concerts, tech, venue…',
+                  hintText: 'Search concerts, tech, venue, code…',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: IconButton(
                     tooltip: 'Search',
@@ -171,7 +187,7 @@ class _EventsScreenState extends State<EventsScreen> {
                     icon: Icons.event_outlined,
                     title: 'No events yet',
                     description:
-                        'Be the first to host an event with Regular, Premium, and Exclusive tickets!',
+                        'Be the first to host an event and get shareable ticket payment links!',
                   ),
                 )
               else
@@ -214,7 +230,7 @@ class _EventsScreenState extends State<EventsScreen> {
                     icon: Icons.stadium_outlined,
                     title: 'Not hosting any events yet',
                     description:
-                        'Tap Host an event below to set expected attendance and create Regular, Premium, and Exclusive tiers.',
+                        'Tap Host an event below to set up Regular, Premium, and Exclusive tiers with your dedicated event wallet.',
                   ),
                 )
               else
@@ -223,7 +239,7 @@ class _EventsScreenState extends State<EventsScreen> {
                     padding: const EdgeInsets.only(bottom: 14),
                     child: _EventCard(
                       event: event,
-                      showRevenue: true,
+                      showSubwallet: true,
                       onTap: () async {
                         await Navigator.of(
                           context,
@@ -244,11 +260,11 @@ class _EventCard extends StatelessWidget {
   const _EventCard({
     required this.event,
     required this.onTap,
-    this.showRevenue = false,
+    this.showSubwallet = false,
   });
   final EventRecord event;
   final VoidCallback onTap;
-  final bool showRevenue;
+  final bool showSubwallet;
 
   @override
   Widget build(BuildContext context) {
@@ -278,6 +294,10 @@ class _EventCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 StatusChip(event.category),
+                if (event.isExpired)
+                  const StatusChip('Expired', error: true)
+                else
+                  StatusChip(event.code),
                 Text(
                   '$dateStr · ${event.expectedAttendance} expected',
                   style: context.text.bodySmall,
@@ -336,18 +356,22 @@ class _EventCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  showRevenue && event.totalRevenue != null
-                      ? 'Revenue: ${formatMoney('NGN', event.totalRevenue!)}'
-                      : lowestTier != null
-                      ? 'From ${formatMoney(lowestTier.currency, lowestTier.price)}'
-                      : 'Free',
-                  style: context.text.titleMedium?.copyWith(
-                    fontFamily: 'Outfit',
-                    fontFamilyFallback: const ['Inter'],
-                    color: context.colors.primary,
+                Flexible(
+                  child: Text(
+                    showSubwallet && event.subwalletBalance != null
+                        ? 'Event wallet: ${formatMoney('NGN', event.subwalletBalance!)}'
+                        : lowestTier != null
+                        ? 'From ${formatMoney(lowestTier.currency, lowestTier.price)}'
+                        : 'Free',
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.titleMedium?.copyWith(
+                      fontFamily: 'Outfit',
+                      fontFamilyFallback: const ['Inter'],
+                      color: context.colors.primary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '${event.totalSold}/${event.totalCapacity} sold',
                   style: context.text.bodySmall,
@@ -560,6 +584,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
   final _attendance = TextEditingController(text: '200');
   final _description = TextEditingController();
   String _category = 'Concert';
+  String _expiryOption = '1_month';
   DateTime _startsAt = DateTime.now().add(const Duration(days: 7));
   bool _submitting = false;
   String? _error;
@@ -650,10 +675,13 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
         category: _category,
         startsAt: _startsAt,
         expectedAttendance: int.parse(_attendance.text.trim()),
+        expiryOption: _expiryOption,
         tiers: tiersPayload,
       );
       if (!mounted) return;
-      context.message('Event published! Tickets are now live.');
+      context.message(
+        'Event published (${created.code})! Share your payment links.',
+      );
       Navigator.of(
         context,
       ).pushReplacementNamed('/events/detail', arguments: created.id);
@@ -676,7 +704,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     return Screen(
       title: 'Host an event',
       bottom: ActionButton(
-        'Publish event & tickets',
+        'Publish event & generate links',
         busy: _submitting,
         onPressed: _submitting ? null : _publish,
       ),
@@ -688,7 +716,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
             const Heading(
               'Create your event.',
               subtitle:
-                  'Set expected attendance and customize Regular, Premium, Exclusive, or any ticket tiers. Ticket sales settle straight into your Credify wallet.',
+                  'Choose a fixed link duration (up to 2 months) and customize Regular, Premium, and Exclusive ticket tiers. Payments collect in your dedicated Event Wallet until you withdraw.',
             ),
             Panel(
               child: Column(
@@ -770,6 +798,32 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                         ],
                       ),
                     ),
+                  ),
+                ],
+              ),
+            ),
+            const SectionLabel('Ticket link expiry (fixed presets)'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Choose how long your event ticketing link stays active (2 months maximum):',
+                    style: context.text.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (code, label) in _expiryOptions)
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _expiryOption == code,
+                          onSelected: (_) =>
+                              setState(() => _expiryOption = code),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -915,6 +969,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   EventRecord? _event;
   bool _loading = true;
   bool _buying = false;
+  bool _withdrawing = false;
   bool _checkingIn = false;
   String? _selectedTierId;
   int _quantity = 1;
@@ -962,6 +1017,46 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (mounted) setState(() => _error = 'Could not load event.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openCheckoutUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (mounted) {
+        context.message('Link copied! Paste in Chrome to open checkout.');
+      }
+    }
+  }
+
+  Future<void> _withdrawSubwallet() async {
+    final ev = _event;
+    if (ev == null || _withdrawing) return;
+    setState(() {
+      _withdrawing = true;
+      _error = null;
+    });
+    try {
+      final receipt = await AppScope.of(context).withdrawEventFunds(
+        eventId: ev.id,
+        idempotencyKey: newTransferIdempotencyKey(),
+      );
+      await _load();
+      if (!mounted) return;
+      context.message(
+        'Withdrew ${formatMoney(receipt.currency, receipt.amount)} to your main Credify wallet!',
+      );
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not withdraw event funds right now.');
+      }
+    } finally {
+      if (mounted) setState(() => _withdrawing = false);
     }
   }
 
@@ -1072,18 +1167,40 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final dateStr = MaterialLocalizations.of(
       context,
     ).formatFullDate(ev.startsAt.toLocal());
+    final expiryDateStr = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(ev.expiresAt.toLocal());
+    final subBal = double.tryParse(ev.subwalletBalance ?? '0') ?? 0;
 
     return Screen(
       title: ev.category,
-      bottom: ActionButton(
-        selectedTier.quantityRemaining < _quantity
-            ? 'Tier sold out'
-            : 'Buy $_quantity × ${selectedTier.name} · ${formatMoney('NGN', total)}',
-        busy: _buying,
-        onPressed: _buying || selectedTier.quantityRemaining < _quantity
-            ? null
-            : _buyTickets,
-      ),
+      actions: [
+        IconButton(
+          tooltip: 'Refresh event',
+          onPressed: _load,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ],
+      bottom: ev.isOrganizer
+          ? ActionButton(
+              'Open payment checkout page',
+              icon: Icons.open_in_new_rounded,
+              onPressed: () => _openCheckoutUrl(ev.shareUrl),
+            )
+          : ActionButton(
+              ev.isExpired
+                  ? 'Event link expired'
+                  : selectedTier.quantityRemaining < _quantity
+                  ? 'Tier sold out'
+                  : 'Buy $_quantity × ${selectedTier.name} · ${formatMoney('NGN', total)}',
+              busy: _buying,
+              onPressed:
+                  _buying ||
+                      ev.isExpired ||
+                      selectedTier.quantityRemaining < _quantity
+                  ? null
+                  : _buyTickets,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1105,40 +1222,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        ev.category,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${ev.expectedAttendance} expected',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
-                      ),
+                    _HeroTag(ev.code),
+                    _HeroTag(ev.category),
+                    _HeroTag(
+                      ev.isExpired
+                          ? 'Expired'
+                          : 'Valid ${_expiryLabel(ev.expiryOption)} · until $expiryDateStr',
                     ),
                   ],
                 ),
@@ -1173,47 +1262,182 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
           const SizedBox(height: 16),
           Panel(child: Text(ev.description, style: context.text.bodyLarge)),
+          const SectionLabel('Shareable event checkout link'),
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Share this link with friends. It carries your special event code (${ev.code}) and opens Credify Pay checkout with your event account number and tier pricing.',
+                  style: context.text.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.tint,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ev.shareUrl,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: context.colors.primary,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Copy event link',
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: ev.shareUrl),
+                          );
+                          if (context.mounted) {
+                            context.message('Event checkout link copied!');
+                          }
+                        },
+                        icon: Icon(
+                          Icons.copy_rounded,
+                          color: context.colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text('Direct tier links', style: context.text.labelLarge),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final tier in ev.tiers)
+                      ActionChip(
+                        avatar: const Icon(Icons.link_rounded, size: 16),
+                        label: Text(
+                          '${tier.name} (${formatMoney(tier.currency, tier.price)})',
+                        ),
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: tier.shareUrl),
+                          );
+                          if (context.mounted) {
+                            context.message(
+                              '${tier.name} payment link copied!',
+                            );
+                          }
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ActionButton(
+                  'Preview checkout page in browser',
+                  outline: true,
+                  icon: Icons.open_in_browser_rounded,
+                  onPressed: () => _openCheckoutUrl(ev.shareUrl),
+                ),
+              ],
+            ),
+          ),
           if (ev.isOrganizer) ...[
-            const SectionLabel('Organizer dashboard'),
+            const SectionLabel('Event sub-wallet & payout'),
             Panel(
+              color: context.tint,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Tickets sold', style: context.text.bodySmall),
-                          Text(
-                            '${ev.totalSold} / ${ev.totalCapacity}',
-                            style: context.text.titleLarge,
-                          ),
-                        ],
+                      Text(
+                        'Available in event wallet',
+                        style: context.text.bodyMedium,
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            'Revenue settled',
-                            style: context.text.bodySmall,
-                          ),
-                          Text(
-                            formatMoney('NGN', ev.totalRevenue ?? '0.00'),
-                            style: context.text.titleLarge?.copyWith(
-                              color: context.colors.primary,
-                              fontFamily: 'Outfit',
-                              fontFamilyFallback: const ['Inter'],
+                      if (ev.subwalletAccountNumber != null)
+                        StatusChip('Acct ${ev.subwalletAccountNumber}'),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    formatMoney('NGN', ev.subwalletBalance ?? '0.00'),
+                    style: context.text.headlineMedium?.copyWith(
+                      fontFamily: 'Outfit',
+                      fontFamilyFallback: const ['Inter'],
+                      fontWeight: FontWeight.w700,
+                      color: context.colors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Total sales', style: context.text.bodySmall),
+                            Text(
+                              formatMoney('NGN', ev.totalRevenue ?? '0.00'),
+                              style: context.text.labelLarge,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Withdrawn', style: context.text.bodySmall),
+                            Text(
+                              formatMoney('NGN', ev.totalWithdrawn ?? '0.00'),
+                              style: context.text.labelLarge,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text('Sold', style: context.text.bodySmall),
+                            Text(
+                              '${ev.totalSold}/${ev.totalCapacity}',
+                              style: context.text.labelLarge,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const Divider(height: 24),
+                  const SizedBox(height: 16),
+                  ActionButton(
+                    subBal > 0
+                        ? 'Withdraw ${formatMoney('NGN', ev.subwalletBalance!)} to main wallet'
+                        : 'No funds to withdraw yet',
+                    icon: Icons.account_balance_wallet_outlined,
+                    busy: _withdrawing,
+                    onPressed: _withdrawing || subBal <= 0
+                        ? null
+                        : _withdrawSubwallet,
+                  ),
+                ],
+              ),
+            ),
+            const SectionLabel('Guest check-in'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   LabeledField(
-                    'Check in guest ticket code',
+                    'Verify guest ticket code',
                     controller: _checkInCode,
                     hint: 'CRDTKT-XXXXXXXX',
                     prefixIcon: Icons.qr_code_scanner_rounded,
@@ -1232,34 +1456,36 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ),
             ),
           ],
-          const SectionLabel('Choose ticket tier'),
+          const SectionLabel('Ticket tiers'),
           for (final tier in ev.tiers)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: InkWell(
-                onTap: tier.quantityRemaining > 0
+                onTap: tier.quantityRemaining > 0 && !ev.isExpired
                     ? () => setState(() => _selectedTierId = tier.id)
                     : null,
                 borderRadius: BorderRadius.circular(18),
                 child: Panel(
                   padding: const EdgeInsets.all(16),
-                  color: _selectedTierId == tier.id
+                  color: _selectedTierId == tier.id && !ev.isOrganizer
                       ? context.tint
                       : context.colors.surface,
-                  borderColor: _selectedTierId == tier.id
+                  borderColor: _selectedTierId == tier.id && !ev.isOrganizer
                       ? context.colors.primary
                       : null,
                   child: Row(
                     children: [
-                      Icon(
-                        _selectedTierId == tier.id
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_off,
-                        color: _selectedTierId == tier.id
-                            ? context.colors.primary
-                            : context.colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 12),
+                      if (!ev.isOrganizer) ...[
+                        Icon(
+                          _selectedTierId == tier.id
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          color: _selectedTierId == tier.id
+                              ? context.colors.primary
+                              : context.colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 12),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1296,44 +1522,46 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ),
               ),
             ),
-          const SizedBox(height: 10),
-          Panel(
-            child: Column(
-              children: [
-                LabeledField(
-                  'Attendee full name',
-                  controller: _attendee,
-                  hint: 'Name shown on QR ticket',
-                  prefixIcon: Icons.person_outline_rounded,
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Number of tickets', style: context.text.labelLarge),
-                    Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Decrease tickets',
-                          onPressed: _quantity > 1
-                              ? () => setState(() => _quantity--)
-                              : null,
-                          icon: const Icon(Icons.remove_circle_outline),
-                        ),
-                        Text('$_quantity', style: context.text.titleMedium),
-                        IconButton(
-                          tooltip: 'Increase tickets',
-                          onPressed: _quantity < 10
-                              ? () => setState(() => _quantity++)
-                              : null,
-                          icon: const Icon(Icons.add_circle_outline),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
+          if (!ev.isOrganizer && !ev.isExpired) ...[
+            const SizedBox(height: 10),
+            Panel(
+              child: Column(
+                children: [
+                  LabeledField(
+                    'Attendee full name',
+                    controller: _attendee,
+                    hint: 'Name shown on QR ticket',
+                    prefixIcon: Icons.person_outline_rounded,
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Number of tickets', style: context.text.labelLarge),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Decrease tickets',
+                            onPressed: _quantity > 1
+                                ? () => setState(() => _quantity--)
+                                : null,
+                            icon: const Icon(Icons.remove_circle_outline),
+                          ),
+                          Text('$_quantity', style: context.text.titleMedium),
+                          IconButton(
+                            tooltip: 'Increase tickets',
+                            onPressed: _quantity < 10
+                                ? () => setState(() => _quantity++)
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 14),
             Notice(_error!, icon: Icons.error_outline_rounded, error: true),
@@ -1342,4 +1570,25 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ),
     );
   }
+}
+
+class _HeroTag extends StatelessWidget {
+  const _HeroTag(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }

@@ -201,23 +201,66 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: context.colors.surface,
-                    shape: BoxShape.circle,
-                    border: context.dark
-                        ? Border.all(color: context.colors.outlineVariant)
-                        : null,
-                    boxShadow: context.cardShadow,
-                  ),
-                  child: IconButton(
-                    tooltip: 'Notifications',
-                    padding: EdgeInsets.zero,
-                    onPressed: () => context.go('/notifications'),
-                    icon: const Icon(Icons.notifications_none_rounded),
-                  ),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: context.colors.surface,
+                        shape: BoxShape.circle,
+                        border: context.dark
+                            ? Border.all(color: context.colors.outlineVariant)
+                            : null,
+                        boxShadow: context.cardShadow,
+                      ),
+                      child: IconButton(
+                        tooltip: 'Notifications',
+                        padding: EdgeInsets.zero,
+                        onPressed: () => context.go('/notifications'),
+                        icon: const Icon(Icons.notifications_none_rounded),
+                      ),
+                    ),
+                    if (appState.isAuthenticated &&
+                        appState.unreadNotificationCount > 0)
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: ExcludeSemantics(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 18,
+                              minHeight: 18,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.colors.error,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: context.theme.scaffoldBackgroundColor,
+                                width: 1.5,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              appState.unreadNotificationCount > 9
+                                  ? '9+'
+                                  : '${appState.unreadNotificationCount}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                height: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
