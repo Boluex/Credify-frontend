@@ -1,0 +1,84 @@
+name: Build iOS IPA (Unsigned for Sideloading)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Default Credify API base URL (can also be changed inside the app later)'
+        required: true
+        default: 'https://tons-lodge-poet-prepaid.trycloudflare.com/api/v1'
+        type: string
+
+jobs:
+  build-ios-ipa:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url }}
+
+    steps:
+      - name: Checkout Credify-frontend
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.35.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dart dependencies
+        run: flutter pub get
+
+      - name: Analyze and test Flutter code
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Precache iOS artifacts and generate Xcode config
+        run: |
+          flutter precache --ios
+          flutter build ios --config-only --release --no-codesign \
+            --dart-define="API_BASE_URL=${API_BASE_URL}"
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: pod install --repo-update
+
+      - name: Build unsigned iOS Release app
+        run: |
+          flutter build ios --release --no-codesign --no-tree-shake-icons \
+            --dart-define="API_BASE_URL=${API_BASE_URL}"
+
+      - name: Package unsigned .ipa for Sideloadly / AltStore
+        run: |
+          rm -rf build/ipa Payload Credify-iOS-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr Credify-iOS-unsigned.ipa Payload
+          ls -lh Credify-iOS-unsigned.ipa
+
+      - name: Upload Credify-iOS-unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Credify-iOS-unsigned
+          path: Credify-iOS-unsigned.ipa
+          retention-days: 14
+
+      - name: Write install instructions to workflow summary
+        run: |
+          {
+            echo "## Credify iOS Build Complete"
+            echo ""
+            echo "- **Default API URL:** \`${API_BASE_URL}\`"
+            echo "- **Artifact:** Download **\`Credify-iOS-unsigned\`** below and unzip it to get \`Credify-iOS-unsigned.ipa\`."
+            echo ""
+            echo "### How to install on your iPhone (Free Apple ID)"
+            echo "1. Install **[Sideloadly](https://sideloadly.io/)** (Windows or macOS) or **AltStore** on your computer."
+            echo "2. Connect your iPhone via USB, trust the computer, drag \`Credify-iOS-unsigned.ipa\` into Sideloadly, enter your Apple ID, and click **Start**."
+            echo "3. On your iPhone:"
+            echo "   - Go to **Settings -> General -> VPN & Device Management** -> tap your Apple ID -> **Trust**."
+            echo "   - (iOS 16+) Enable **Settings -> Privacy & Security -> Developer Mode**."
+            echo "4. Open **Credify** on Wi-Fi or mobile data. If your Cloudflare Tunnel URL changes later, tap the **cloud icon** on the Log in screen (or **Profile -> Server connection**) to paste the new URL without rebuilding."
+          } >> "$GITHUB_STEP_SUMMARY"

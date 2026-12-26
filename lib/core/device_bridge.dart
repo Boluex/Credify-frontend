@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Bridges native Android shake detection and credify://pay deep links safely.
+/// Bridges native Android & iOS shake detection and credify://pay deep links safely.
 class DeviceBridge {
   static const _shakeEvents = EventChannel('app.credify.credify/shake');
   static const _deepLinkMethod = MethodChannel('app.credify.credify/deeplink');
@@ -10,8 +10,13 @@ class DeviceBridge {
     'app.credify.credify/deeplink_events',
   );
 
+  static bool get _supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   static Stream<void> shakeStream() {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (!_supported) {
       return const Stream<void>.empty();
     }
     return _shakeEvents
@@ -21,7 +26,7 @@ class DeviceBridge {
   }
 
   static Future<String?> getInitialDeepLink() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (!_supported) {
       return null;
     }
     try {
@@ -32,7 +37,7 @@ class DeviceBridge {
   }
 
   static Stream<String> deepLinkStream() {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (!_supported) {
       return const Stream<String>.empty();
     }
     return _deepLinkEvents
