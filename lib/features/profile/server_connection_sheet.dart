@@ -58,7 +58,8 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
     final raw = _controller.text.trim();
     if (raw.isEmpty) {
       setState(() {
-        _statusMessage = 'Paste your HTTPS tunnel URL (e.g. https://...trycloudflare.com).';
+        _statusMessage =
+            'Paste your HTTPS tunnel URL (e.g. https://...trycloudflare.com).';
         _statusError = true;
       });
       return;

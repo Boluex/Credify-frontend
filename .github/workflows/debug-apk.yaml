@@ -1,0 +1,57 @@
+name: Build Android Debug APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "API Base URL baked into the debug APK"
+        type: string
+        required: true
+        default: "https://tons-lodge-poet-prepaid.trycloudflare.com/api/v1"
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check formatting, analyze, and test
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze
+          flutter test
+
+      - name: Build Debug APK
+        run: >-
+          flutter build apk --debug
+          --dart-define="API_BASE_URL=${API_BASE_URL}"
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: credify-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
